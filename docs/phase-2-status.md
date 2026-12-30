@@ -1,5 +1,7 @@
 # Phase 2 handoff · Trading Research
 
+> This is the original implementation record. The [independent review](phase-2-review.md) supersedes its gate assessment and documents corrections to eligibility, accounting, promotion and direct command isolation. See [operations](operations.md) for current replay and upgrade limits.
+
 December 30, 2026 UTC · Starting branch main · HEAD `7a52755d2668bb0165f67a18b553de021ec48218` · Alembic 003 → 004
 
 **G3 and G4 passed locally on controlled inputs. Keep connected M2, real-holdings proposals and strategy activation on hold.** No orders, broker sessions, provider downloads, real email, deployments, remote writes or pushes. The owner interface, CLI and test suite all use the same rule, sizing and ledger implementations.

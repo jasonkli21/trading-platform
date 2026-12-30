@@ -35,7 +35,7 @@ def opportunities(history, m):
         # The opening observation establishes a baseline only.
         return
     months = hydrate(clean(history.info()))["months"]
-    for day, row in sorted(months.items()):
+    for index, (day, row) in enumerate(sorted(months.items())):
         if not m["spec"]["start"] <= day <= m["spec"]["end"]:
             continue
         d = date.fromisoformat(day)
@@ -44,7 +44,7 @@ def opportunities(history, m):
                 raise ValueError("Publication missed review window")
             feature = signal(months, d, row["ready"])
         except ValueError as exc:
-            yield dict(day=day, status="blocked", reason=str(exc))
+            yield dict(day=day, status="blocked", reason=str(exc), warmup=index < 9)
             continue
         yield clean(
             dict(
@@ -134,16 +134,23 @@ def calculate(m, h, tape):
             raise InvalidRun("Resolve outstanding activity before forward simulation")
         cash = snap.available
         qty = [next((p.quantity for p in snap.positions if p.asset == a), D(0)) for a in h.universe]
-        start = signals[0]["day"]
+        start = next(s["day"] for s in signals if s["status"] != "blocked")
         # First recorded raw tape wins. Revised signals are separate. Paid event
         # corrections enter the tape as dated, linked adjustments.
         by_day = {}
         for ref in m["tape"]:
             source = tape[ref["digest"]]
             if source.revision < h.revision:
-                unchanged &= source.bars == h.bars[: len(source.bars)] and source.actions == [
-                    a for a in h.actions if a.day <= source.bars[-1].day
-                ]
+                unchanged &= source.bars == h.bars[: len(source.bars)]
+                # Keep corrected signals, but never join old quantities to a
+                # restated price/action basis or silently drop a revised flow.
+                prior_actions = [a for a in h.actions if a.day <= source.bars[-1].day]
+                if source.actions != prior_actions or any(
+                    (old.open, old.close, old.flow) != (new.open, new.close, new.flow)
+                    for old, new in zip(source.bars, h.bars, strict=False)
+                    if str(old.day) >= start
+                ):
+                    raise InvalidRun("Revised economic history requires a separate study")
             seen = datetime.fromisoformat(ref["confirmed"])
             fresh = set()
             for b in source.bars:
@@ -161,7 +168,7 @@ def calculate(m, h, tape):
             observed[b.day] = h.ready(b)
         for a in h.actions:
             actions[a.day].append(a)
-    if not bars or forward and str(bars[0].day) != signals[0]["day"]:
+    if not bars or forward and str(bars[0].day) != start:
         raise InvalidRun("Opening session unavailable")
     paths = {}
     metrics = {}
@@ -192,11 +199,14 @@ def calculate(m, h, tape):
                     paths[name] = dict(events=book.events, values=book.values)
                 if name in POLICIES:
                     cells.append(dict(policy=name, bp=bp, delay=delay, metrics=stats))
+    last = {s["day"]: s for s in signals}
+    eligible = sum(s["status"] != "blocked" for s in last.values())
+    gaps = any(s["status"] == "blocked" and not s.get("warmup") for s in last.values())
     comparisons: dict = {}
     model = metrics["model"]
     for ref in POLICIES[:2]:
         other = metrics[ref]
-        if model["growth"] is None or model["blocked"] or other["blocked"]:
+        if gaps or eligible < 12 or model["growth"] is None or model["blocked"] or other["blocked"]:
             comparisons[ref] = None
         else:
             reduction = other["drawdown"] - model["drawdown"]
@@ -206,8 +216,6 @@ def calculate(m, h, tape):
                 loss=loss,
                 met=reduction >= D(spec["downside"]) and loss <= D(spec["sacrifice"]),
             )
-    last = {s["day"]: s for s in signals}
-    eligible = sum(s["status"] != "blocked" for s in last.values())
     expired = sum(
         s.get("expired", False)
         and s["status"] == "action"
@@ -215,7 +223,7 @@ def calculate(m, h, tape):
         and not any(e["choice"] != "defer" for e in s["decisions"])
         for s in last.values()
     )
-    if None in comparisons.values() or eligible < 12 or (forward and len(last) > eligible):
+    if None in comparisons.values():
         verdict = "insufficient"
     elif all(r["met"] for r in comparisons.values()):
         verdict = "met"

@@ -2,6 +2,7 @@
 
 from datetime import date, timedelta
 from decimal import Decimal as D
+from decimal import localcontext
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
@@ -56,7 +57,7 @@ class History(Spec):
 
     @model_validator(mode="after")
     def validate_history(self) -> Self:
-        if len(set(self.universe)) != 3:
+        if len({name.casefold() for name in self.universe}) != 3:
             raise ValueError("Map three distinct instruments")
         days = [b.day for b in self.bars]
         if days != sessions(days[0], days[-1]):
@@ -101,16 +102,32 @@ class History(Spec):
         return max(close + timedelta(minutes=self.lag_minutes), b.known or close)
 
     def features(self):
+        # Journal projections and simulation must use the same precision.
+        with localcontext() as ctx:
+            ctx.prec = 44
+            return self._features()
+
+    def _features(self):
         # Apply each event once. A late observation delays dependent features too.
         factors = D(1)
         ends = {}
+        rights = {}
         known = self.ready(self.bars[0])
         events = {a.day: a for a in self.actions if a.asset == self.universe[1]}
         for b in self.bars:
             known = max(known, self.ready(b))
             a = events.get(b.day)
             if a:
-                factors *= a.value if a.kind == "split" else 1 + a.value / b.close[1]
+                if a.kind == "split":
+                    factors *= a.value
+                elif a.kind == "dividend":
+                    rights[b.day] = factors
+                    factors += factors * a.value / b.close[1]
+                else:
+                    # The correction is per original ex-date share, even after
+                    # intervening splits and reinvestment of the first payment.
+                    assert a.original is not None
+                    factors += rights[a.original] * a.value / b.close[1]
                 if factors <= 0:
                     raise ValueError("Invalid adjusted history")
             if b.day == month_end(b.day):
@@ -157,7 +174,7 @@ class Snapshot(Spec):
 
     @model_validator(mode="after")
     def validate_snapshot(self) -> Self:
-        if len(set(self.universe)) != 3:
+        if len({name.casefold() for name in self.universe}) != 3:
             raise ValueError("Use distinct identifiers")
         for rows in (self.positions, self.pending):
             if len({p.asset for p in rows}) != len(rows) or any(
@@ -246,7 +263,9 @@ def signal(months, day, at):
             if prev.year < 2020:
                 raise ValueError("Need ten consecutive month ends")
             cursor = month_end(prev)
-    mean = sum(levels.values()) / 10
+    with localcontext() as ctx:
+        ctx.prec = 50
+        mean = sum(levels.values()) / 10
     last = levels[str(day)]
     return dict(
         levels=levels,

@@ -14,6 +14,7 @@ def seed(engine, storage, step):
     with engine.begin() as c:
         db = DB(c)
         db.lock()
+        j.local_only(db)
         prior = j.latest(db, "October")
         if not step and prior:
             return

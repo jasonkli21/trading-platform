@@ -179,14 +179,44 @@ def mount(app, engine, s):
     def experiment(id: UUID, session: Session):
         return detail(session[0], id)
 
+    def promotion_proof(id: UUID, body: Transition, key: Key):
+        # Replay outside the serialized writer. Bind the proof to the exact
+        # result and summary selected again under lock by transition().
+        from .jobs import verify_run
+
+        if body.stage not in ("shadow", "paper"):
+            return set()
+        with engine.connect() as conn:
+            db = DB(conn)
+            if db.one("select key from command where key=:k", k=key):
+                return set()
+            rows = db.all(
+                """select distinct on (r.forward) p.run,p.digest,p.summary
+                from paper_run r join paper_result p on p.run=r.id
+                where r.trial=:i and (not r.forward or :paper)
+                order by r.forward, r.at desc""",
+                i=id,
+                paper=body.stage == "paper",
+            )
+        for row in rows:
+            verify_run(engine, storage, row["run"])
+        return {j.evidence_key(row) for row in rows}
+
     @router.post("/experiments/{id}/stage", response_model=v.Ref)
-    def transition(id: UUID, body: Transition, key: Key, match: Match, session: Session):
+    def transition(
+        id: UUID,
+        body: Transition,
+        key: Key,
+        match: Match,
+        verified: Annotated[set, Depends(promotion_proof)],
+        session: Session,
+    ):
         return command(
             session[0],
             key,
             "stage",
             [id, match, body.model_dump()],
-            lambda: j.transition(*session, id, match, body),
+            lambda: j.transition(*session, id, match, body, verified),
         )
 
     @router.post("/proposals/{id}/preview", response_model=v.Plan)

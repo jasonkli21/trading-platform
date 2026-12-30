@@ -79,6 +79,7 @@ def test_import(desk):
     body["portfolio"] = "External"
     for invalid in [
         dict(total=4),
+        dict(universe=["WORLD", "CHIPS", "world"]),
         dict(currency="EUR"),
         dict(positions=body["positions"] * 2),
         dict(pending=None),
@@ -389,6 +390,14 @@ def test_reviewed_promotion_on_append_only_history(desk, setup):
     body = dict(stage="shadow", reason="Review limits", evidence="Controlled test of promotion")
     post(client, path, body, 1, status=409)
     assert jobs.once(engine, storage)
+    # An intact summary is insufficient when the underlying ledger is missing.
+    with engine.connect() as c:
+        key = DB(c).one("select digest from paper_result")["digest"]
+    obj = setup[1].objects / key
+    data_bytes = obj.read_bytes()
+    obj.write_bytes(b"corrupt")
+    post(client, path, body, 1, status=409)
+    obj.write_bytes(data_bytes)
     post(client, path, body, 1)
     jobs.sweep(engine)
     assert client.get("/v1/proposals").json()[0]["status"] == "watch"
@@ -454,6 +463,7 @@ def test_pending_reservation_and_stale_snapshot(desk):
     post(client, "experiments", spec, status=202)
     sweep(engine)
     c = client.get("/v1/proposals").json()[0]
+    assert c["status"] == "blocked" and "outstanding" in c["body"]["reason"]
     assert D(c["body"]["plan"]["legs"][1]["desired"]) == -4000
     assert D(c["body"]["plan"]["legs"][2]["feasible"]) == D("3996.0019")
     post(
@@ -461,7 +471,7 @@ def test_pending_reservation_and_stale_snapshot(desk):
         f"proposals/{c['id']}/decisions",
         dict(choice="resize", target_weight=".12"),
         1,
-        status=422,
+        status=409,
     )
     assert not client.get("/v1/proposals").json()[0]["events"]
     with engine.begin() as conn:
@@ -493,3 +503,221 @@ def test_stale_and_late():
         ]
         == "blocked"
     )
+
+
+def test_direct_connected_commands(desk):
+    from app.paper.inputs import Review
+
+    engine, client = desk
+    card = setup_card(engine, client)
+    with engine.connect() as conn:
+        db = DB(conn)
+        db.run("update workspace set mode='connected'")
+        with pytest.raises(j.Conflict, match="Local only"):
+            j.decide(db, j.now(db), card["id"], 1, Review(choice="follow"))
+        with pytest.raises(j.Conflict, match="Local only"):
+            j.schedule(db, j.now(db), j.trial(db, card["trial"]))
+
+
+def test_renamed_holdout(desk):
+    engine, client = desk
+    setup_card(engine, client)
+    other = example().model_dump(mode="json") | dict(stream="NewName")
+    data = post(client, "datasets", other)
+    post(
+        client,
+        "experiments",
+        dict(
+            dataset=data["id"],
+            start="2026-01-02",
+            end="2026-10-30",
+            sample="held-out",
+            downside="0",
+            sacrifice="1",
+        ),
+        status=409,
+    )
+
+
+def test_racing_snapshot_heads(desk):
+    engine, client = desk
+    paths = [f"portfolio-imports/{post(client, 'practice')['id']}/confirm" for _ in range(2)]
+
+    def commit(path):
+        return client.post(
+            "/v1/" + path,
+            json={},
+            headers={"X-Research": "1", "If-Match": "0", "Idempotency-Key": str(uuid4())},
+        ).status_code
+
+    with ThreadPoolExecutor(2) as pool:
+        assert sorted(pool.map(commit, paths)) == [200, 412]
+    assert len(client.get("/v1/paper").json()["holdings"]) == 1
+
+
+def test_past_raw_revision_cannot_splice(desk, setup):
+    from datetime import date
+
+    from app.paper import jobs
+    from app.storage import store
+
+    engine, client = desk
+    card = setup_card(engine, client)
+    with engine.begin() as c:
+        DB(c).run("update workspace set paper_time='2026-11-02T22:00Z'")
+    h = example(revision=2, through=date(2026, 11, 2)).model_dump(mode="json")
+    h["actions"] = [dict(day="2026-10-30", asset="WORLD", kind="split", value="2")]
+    for b in h["bars"][-2:]:
+        b["open"][0] = b["close"][0] = "50"
+    post(client, "datasets", h)
+    jobs.sweep(engine)
+    for _ in range(3):
+        assert jobs.once(engine, store(setup[1]))
+    latest = client.get("/v1/experiments/" + card["trial"]).json()["runs"][0]
+    assert latest["state"] == "failed" and "economic" in latest["reason"]
+
+
+def test_no_backdated_opening_during_catchup(desk):
+    from datetime import date
+
+    engine, client = desk
+    with engine.begin() as conn:
+        DB(conn).run("update workspace set paper_time='2026-09-30T22:00Z'")
+    d = post(client, "practice")
+    post(client, f"portfolio-imports/{d['id']}/confirm")
+    h = example(through=date(2026, 9, 30))
+    data = post(client, "datasets", h.model_dump(mode="json"))
+    post(
+        client,
+        "experiments",
+        dict(
+            dataset=data["id"],
+            portfolio="Practice",
+            start="2026-01-02",
+            end="2026-09-30",
+            sample="exploratory",
+            downside=".05",
+            sacrifice=".01",
+            sandbox=True,
+        ),
+        status=202,
+    )
+    with engine.begin() as conn:
+        DB(conn).run("update workspace set paper_time=:t", t=NOW)
+    d = post(client, "practice")
+    post(client, f"portfolio-imports/{d['id']}/confirm", version=1)
+    post(client, "datasets", example(revision=2).model_dump(mode="json"))
+    sweep(engine)
+    with engine.connect() as conn:
+        m = DB(conn).one("select manifest from paper_run where forward")["manifest"]
+    assert [c["body"]["status"] for c in m["cards"]] == ["blocked", "action"]
+    from app.paper.simulation import run
+
+    h2 = example(revision=2)
+    tape = dict(zip([r["digest"] for r in m["tape"]], [h, h2], strict=True))
+    result = run(m, h2, tape)
+    assert result["summary"]["start"] == "2026-10-30"
+    assert result["summary"]["blocked"] == 1
+    # October was outside the September registration, but already shown forward.
+    newest = client.get("/v1/paper").json()["datasets"][0]
+    post(
+        client,
+        "experiments",
+        dict(
+            dataset=newest["id"],
+            start="2026-10-01",
+            end="2026-10-30",
+            sample="held-out",
+            downside=".01",
+            sacrifice=".01",
+        ),
+        status=409,
+    )
+
+
+def test_interrupted_after_object_write(desk, setup, monkeypatch):
+    from app.paper import jobs
+    from app.storage import store
+    from app.worker import watchdog
+
+    engine, client = desk
+    setup_card(*desk)
+    storage = store(setup[1])
+    original = jobs.prepare
+
+    def interrupt(*args):
+        original(*args)
+        with engine.begin() as conn:
+            db = DB(conn)
+            db.run("set local lock_timeout='1s'")
+            watchdog(db, NOW)
+        raise SystemExit
+
+    with monkeypatch.context() as patch:
+        patch.setattr(jobs, "prepare", interrupt)
+        with pytest.raises(SystemExit):
+            jobs.once(engine, storage)
+    with engine.begin() as conn:
+        db = DB(conn)
+        assert not db.one("select * from paper_result")
+        db.run("update work set until_at=clock_timestamp() where state='leased' and kind='paper'")
+    jobs.sweep(engine)
+    while jobs.once(engine, storage):
+        pass
+    assert jobs.verify_all(engine, storage) == 2
+
+
+def test_self_consistent_forged_result_still_fails_replay(desk, setup):
+    from app.paper import jobs
+    from app.storage import prepare, store
+
+    engine, client = desk
+    setup_card(engine, client)
+    storage = store(setup[1])
+    assert jobs.once(engine, storage)
+    with engine.connect() as conn:
+        ident = DB(conn).one("select run from paper_result")["run"]
+    forged = jobs.read_result(engine, storage, ident)
+    forged["paths"]["model"]["values"][0]["nav"] = "999999"
+    _, key, generation = prepare(storage, [forged])[0]
+    with engine.begin() as conn:
+        DB(conn).run(
+            "update paper_result set digest=:k,generation=:g where run=:i",
+            k=key,
+            g=generation,
+            i=ident,
+        )
+    with pytest.raises(j.Conflict, match="Replay mismatch in paths"):
+        jobs.verify_run(engine, storage, ident)
+
+
+def test_held_stage_cannot_cross_cutoff(desk):
+    from app.paper.inputs import Transition
+
+    engine, client = desk
+    card = setup_card(engine, client)
+    with engine.begin() as conn:
+        DB(conn).run("update workspace set paper_time=null")
+    with engine.begin() as writer:
+        db = DB(writer)
+        db.lock()
+        j.transition(
+            db,
+            j.now(db),
+            card["trial"],
+            1,
+            Transition(stage="suspended", reason="Check timing", evidence="New information"),
+        )
+        with engine.begin() as reader:
+            other = DB(reader)
+            j.confirm(other)
+            assert j.stage(other, card["trial"])["name"] == "paper"
+            cutoff = j.now(other)
+    with engine.begin() as conn:
+        db = DB(conn)
+        st = j.stage(db, card["trial"])
+        assert st["name"] == "suspended"
+        j.confirm(db)
+        assert not j.known(db, st, cutoff)
+        assert j.known(db, st, j.now(db))
+        assert not j.active(db, j.trial(db, card["trial"]), j.now(db))

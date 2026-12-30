@@ -381,7 +381,10 @@ function Results({ run }: { run: S["Run"] }) {
       <p>
         Daily time-weighted returns · 252 sessions/year · Longest drawdown in
         sessions · Gross traded ÷ average equity. A dash means insufficient
-        history.
+        history. Annual growth and volatility use 252 sessions. Threshold
+        comparisons require 252 returns, 12 eligible months and no gaps after
+        warm-up. Instrument coverage and delisted funds are not independently
+        verified. The selected universe can bias results.
       </p>
       {Object.entries(s.comparisons).map(([k, c]) => (
         <div key={k}>

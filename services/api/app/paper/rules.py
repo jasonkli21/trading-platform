@@ -20,7 +20,7 @@ POLICY = dict(
     timing="XNYS final close plus publication lag. First later open vs following session close proxy. Monthly drift rebalance.",
     freshness="Same month-end close. Snapshot including pending activity within 24h of signal close. Expires next close.",
     cost="5 bp each side including entry. Stress 0/5/20 bp and one additional session.",
-    objective="Compare drawdown reduction and annualized net growth loss against BOTH controls. Minimum 252 returns.",
+    objective="Compare drawdown reduction and annualized net growth loss against BOTH controls. Require 252 returns, 12 eligible months and no missed evaluations after warm-up.",
     script="Historical discretionary path skips every third signal. No observed attribution.",
     accounting="Daily raw close. Ex before trade, payment then split. External deposits after close. Strict sales settle next session.",
 )
@@ -165,6 +165,8 @@ def evaluate(info, snapshot, spec, stage, day, at, resize=None):
             snapshot, out["marks"], feature["sector"] if resize is None else resize, spec
         )
         out.update(plan=plan)
+        if snapshot.pending or snapshot.unsettled:
+            raise ValueError("Resolve outstanding activity before paper review")
         if at >= expires:
             raise ValueError("Review window missed")
         if stage != "paper" or info["vintage"] == "latest":

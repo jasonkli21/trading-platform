@@ -33,11 +33,16 @@ def match(actual, expected):
     )
 
 
+def local_only(db: DB):
+    require(db.one("select mode from workspace").get("mode") in ("test", "demo"), "Local only")
+
+
 def now(db: DB):
     return db.one("select coalesce(paper_time,clock_timestamp()) t from workspace")["t"]
 
 
 def confirm(db: DB):
+    local_only(db)
     # Separate transaction only. Never use a supplied snapshot date as knowledge time.
     db.run("""update paper_visibility set confirmed=greatest(written,
        coalesce((select paper_time from workspace),clock_timestamp())) where confirmed is null""")
@@ -75,6 +80,7 @@ def latest(db, stream):
 
 
 def collect(db, at, prepared):
+    local_only(db)
     info, key, generation = prepared
     prior = latest(db, info["stream"])
     if prior and prior["digest"] == key:
@@ -112,6 +118,7 @@ def head(db, portfolio):
 
 
 def preview(db, at, body: Snapshot, fictional=False):
+    local_only(db)
     prior = head(db, body.portfolio)
     require(body.as_of <= at, "Snapshot is in the future", 422)
     require(
@@ -154,6 +161,7 @@ def illustrative(name):
 
 
 def commit(db, at, ident, expected):
+    local_only(db)
     draft = found(db.one("select * from draft where id=:i", i=ident))
     match(draft["prior"], expected)
     p = draft["portfolio"]
@@ -178,11 +186,18 @@ def trial(db, ident):
     return found(db.one("select * from trial where id=:i", i=ident))
 
 
-def transition(db, at, ident, expected, body: Transition):
+def evidence_key(result):
+    return result["run"], result["digest"], digest(result["summary"])
+
+
+def transition(db, at, ident, expected, body: Transition, verified=frozenset()):
+    local_only(db)
     t = trial(db, ident)
     prior = stage(db, ident)
     match(prior["rev"], expected)
     current = prior["name"]
+    if body.stage not in ("suspended", "retired"):
+        require(t["spec"]["identity"] == identity(), "Restore the pinned engine first")
     require(current != "retired", "Retirement is permanent")
     name = body.stage
     if name == "resume":
@@ -196,12 +211,13 @@ def transition(db, at, ident, expected, body: Transition):
             "Connected and manual activation are on hold",
         )
         result = db.one(
-            """select summary from paper_run r join paper_result p on p.run=r.id
+            """select p.run,p.digest,p.summary from paper_run r join paper_result p on p.run=r.id
                          where r.trial=:i and not forward""",
             i=ident,
         )
         require(
             result
+            and evidence_key(result) in verified
             and result["summary"]["verdict"] == "met"
             and t["spec"]["sample"] == "held-out"
             and t["spec"]["info"]["vintage"] in ("observed", "reconstructed")
@@ -215,17 +231,24 @@ def transition(db, at, ident, expected, body: Transition):
             "Revalidate on the current dataset",
         )
         if name == "paper":
-            require(
-                db.one(
-                    """select p.run from paper_run r join paper_result p on p.run=r.id
+            shadow = db.one(
+                """select p.run,p.digest,p.summary from paper_run r left join paper_result p on p.run=r.id
                 where r.trial=:i and forward and r.dataset=:data
                   and (r.manifest->>'stage_rev')::int=:rev
-                  and (p.summary->>'returns')::int>=20 and (p.summary->>'eligible')::int>0
-                  and (p.summary->>'blocked')::int=0 and (p.summary->>'unchanged')::boolean""",
-                    i=ident,
-                    data=current_data["id"],
-                    rev=prior["rev"],
-                ),
+                  order by r.at desc limit 1""",
+                i=ident,
+                data=current_data["id"],
+                rev=prior["rev"],
+            )
+            require(
+                shadow
+                and shadow["run"]
+                and evidence_key(shadow) in verified
+                and shadow["summary"]["returns"] >= 20
+                and shadow["summary"]["eligible"] > 0
+                and not shadow["summary"]["blocked"]
+                and shadow["summary"]["unchanged"]
+                and not any(m["blocked"] for m in shadow["summary"]["metrics"].values()),
                 "Review at least 20 shadow returns first",
             )
     require(name != current, "Already in this stage")
@@ -243,6 +266,7 @@ def transition(db, at, ident, expected, body: Transition):
 
 
 def queue(db, at, t, data, forward, inputs):
+    local_only(db)
     m = clean(dict(spec=t["spec"], data=data["digest"], forward=forward, **inputs))
     key = digest(m)
     if db.one("select id from paper_run where trial=:i and digest=:k", i=t["id"], k=key):
@@ -266,6 +290,7 @@ def queue(db, at, t, data, forward, inputs):
 
 
 def register(db, at, body: Trial):
+    local_only(db)
     data = dataset(db, body.dataset)
     info = data["info"]
     require(known(db, data, at), "Dataset awaiting confirmation")
@@ -280,12 +305,27 @@ def register(db, at, body: Trial):
         require(
             not db.one(
                 """select t.id from trial t join dataset d on d.id=t.dataset
-         where d.stream=:s and (t.spec->>'start')::date<=:end and (t.spec->>'end')::date>=:start""",
+                where (d.stream=:s or lower(d.info->'universe'->>1)=lower(:sector))
+                  and (
+                    ((t.spec->>'start')::date<=:end and (t.spec->>'end')::date>=:start)
+                    or exists (
+                        select 1 from proposal c where c.trial=t.id
+                          and c.session between :start and :end
+                          and c.body->>'status' in ('action', 'watch', 'hold')
+                    )
+                    or exists (
+                        select 1 from paper_run r join paper_result p on p.run=r.id
+                        where r.trial=t.id and r.forward
+                          and (p.summary->>'start')::date<=:end
+                          and (p.summary->>'end')::date>=:start
+                    )
+                  )""",
                 s=data["stream"],
+                sector=info["universe"][1],
                 start=body.start,
                 end=body.end,
             ),
-            "This sample overlaps an earlier trial. Choose a new period or mark it exploratory.",
+            "This sample overlaps an earlier trial for this sector. Choose a new period or mark it exploratory.",
         )
     if body.portfolio:
         require(
@@ -406,6 +446,9 @@ def freeze_card(db, c, at, replay=False):
 
 
 def schedule(db, at, t):
+    local_only(db)
+    if t["spec"]["identity"] != identity():
+        return
     inputs = active(db, t, at)
     if not inputs:
         return
@@ -456,7 +499,10 @@ def schedule(db, at, t):
         ),
         key=lambda c: (c["session"], c["rev"]),
     )
-    if st["name"] not in ("paper", "shadow") or not history:
+    # Keep missed decisions in the record, but never mark today's holdings
+    # back to a blocked, possibly months-old, first session.
+    opening = next((c for c in history if c["body"]["status"] != "blocked"), None)
+    if st["name"] not in ("paper", "shadow") or not opening:
         return
     frozen = []
     for c in history:
@@ -481,7 +527,7 @@ def schedule(db, at, t):
             cards=frozen,
             tape=tape,
             stage_rev=st["rev"],
-            opening=found(db.one("select body from draft where id=:i", i=history[0]["snapshot"]))[
+            opening=found(db.one("select body from draft where id=:i", i=opening["snapshot"]))[
                 "body"
             ],
             expired=[c["day"] for c in frozen if at >= c["expires"]],
@@ -491,7 +537,8 @@ def schedule(db, at, t):
 
 def state(db, c, at):
     events = journal(db, c["id"])
-    st, data, h = dependencies(db, trial(db, c["trial"]))
+    t = trial(db, c["trial"])
+    st, data, h = dependencies(db, t)
     superseded = db.one(
         "select id from proposal where trial=:i and session=:s and rev>:r",
         i=c["trial"],
@@ -509,6 +556,14 @@ def state(db, c, at):
     status = c["body"]["status"]
     if stale:
         status = "superseded"
+    elif (
+        status == "action"
+        and (not events or events[-1]["choice"] == "defer")
+        and at < c["expires"]
+        and t["spec"]["identity"] != identity()
+    ):
+        status = "blocked"
+        c = dict(c, body=dict(c["body"], reason="Restore the pinned engine to review"))
     elif events and events[-1]["choice"] != "defer":
         status = events[-1]["choice"]
     elif at >= c["expires"] and status == "action":
@@ -526,6 +581,7 @@ def state(db, c, at):
 
 
 def decide(db, at, ident, expected, body: Review, preview_only=False):
+    local_only(db)
     c = state(db, found(db.one("select * from proposal where id=:i", i=ident)), at)
     match(c["version"], expected)
     require(

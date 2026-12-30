@@ -126,3 +126,115 @@ def test_import_validation():
     ]:
         with pytest.raises(ValueError):
             History.model_validate(d | change)
+
+
+def test_adjustment_after_split_uses_original_shares():
+    h = example(through=date(2026, 11, 30))
+    h.basis = "raw-actions"
+    for b in h.bars:
+        b.level = None
+    h.actions = [
+        Action(day=FIRST, kind="dividend", asset=FUNDS[1], value=1, payment=FIRST),
+        Action(day=SECOND, kind="split", asset=FUNDS[1], value=2),
+        Action(day=THIRD, kind="adjustment", asset=FUNDS[1], value=1, original=FIRST),
+    ]
+    # One original share gets $1 reinvested at $100, then splits to 2.02.
+    # The second $1 buys .02 more shares at $50, for a final index of 102.
+    for b in h.bars:
+        if b.day < FIRST:
+            continue
+        b.close = (D(100), D(100 if b.day == FIRST else 50), D(100))
+    assert h.features()["2026-11-30"]["level"] == 102
+
+
+def test_independent_funding_and_missed_close():
+    from app.paper.rules import size
+
+    # $10k at 80/20. Sell ten $100 shares. $999.50 buys 9.990004 lots
+    # of bills after the second fee. Remaining cash is $0.0000998.
+    plan = size(FUNDS, [D(80), D(20), D(0)], [D(100)] * 3, D(0), D(0), [D(0)] * 3, D(".1"))
+    assert [x["units"] for x in plan["legs"]] == [0, -10, D("9.990004")]
+    assert plan["free"] == D(".0000998")
+    order = dict(
+        status="action",
+        day="2026-10-30",
+        ready=NOW.isoformat(),
+        signal=dict(sector=".1"),
+        decisions=[dict(choice="follow", confirmed="2026-11-02T21:00:00Z")],
+    )
+    assert not orders([order], "discretionary", 0, True)
+    order["decisions"][0]["confirmed"] = "2026-11-02T20:59:59Z"
+    assert orders([order], "discretionary", 0, True) == {FIRST: (NOW.date(), D(".1"))}
+
+
+def test_late_gap_prevents_comparison():
+    data = example(True, through=FIRST)
+    data.bars[-2].known = market.close(FIRST)
+    summary = historical(data)["summary"]
+    assert summary["eligible"] > 12 and summary["verdict"] == "insufficient"
+    assert all(v is None for v in summary["comparisons"].values())
+
+
+def test_rebuild_cycle_from_postings():
+    """Independent float accounting from the raw series and individual trades."""
+    import math
+    import statistics
+    from collections import defaultdict
+
+    h = example(True)
+    result = historical(h)
+    for name, path in result["paths"].items():
+        cash = 50000.0
+        positions = dict.fromkeys(FUNDS, 0.0)
+        navs = []
+        daily = []
+        longest = below = 0
+        peak = wealth = 1.0
+        volume = fees = worst = 0.0
+        fills = defaultdict(list)
+        for event in path["events"]:
+            if event["kind"] == "fill":
+                fills[event["day"]].append(event)
+        for i, (bar, mark) in enumerate(zip(h.bars, path["values"], strict=True)):
+            if i == 420:
+                positions[FUNDS[0]] *= 2
+            if i == 573:
+                cash += positions[FUNDS[1]]
+            for e in fills.get(str(bar.day), []):
+                asset = e["asset"]
+                px = (bar.close if name in ("delayed", "discretionary") else bar.open)[
+                    FUNDS.index(asset)
+                ]
+                signed = float(px) * float(e["units"])
+                cost = abs(signed) / 2000
+                assert float(e["fee"]) == pytest.approx(cost)
+                positions[asset] += float(e["units"])
+                cash -= signed + cost
+                volume += abs(signed)
+                fees += cost
+            nav = cash + sum(positions[a] * float(p) for a, p in zip(FUNDS, bar.close, strict=True))
+            if navs:
+                daily.append(nav / navs[-1] - 1)
+                wealth *= 1 + daily[-1]
+                peak = max(peak, wealth)
+                below = below + 1 if wealth < peak else 0
+                longest = max(longest, below)
+                worst = max(worst, 1 - wealth / peak)
+            deposit = 1000 if i == 600 else 0
+            cash += deposit
+            navs.append(nav + deposit)
+            assert float(mark["cash"]) == pytest.approx(cash, abs=1e-7)
+            assert float(mark["nav"]) == pytest.approx(navs[-1], abs=1e-7)
+        expected = dict(
+            net=wealth - 1,
+            growth=wealth ** (252 / len(daily)) - 1,
+            volatility=statistics.stdev(daily) * math.sqrt(252),
+            drawdown=worst,
+            underwater=longest,
+            turnover=volume / statistics.mean(navs),
+            cost=fees,
+            acted=len(fills),
+        )
+        stats = result["summary"]["metrics"][name]
+        for k, v in expected.items():
+            assert float(stats[k]) == pytest.approx(v, abs=1e-9)

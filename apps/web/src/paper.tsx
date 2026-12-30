@@ -181,6 +181,7 @@ function Card({ c, desk }: { c: S["Proposal"]; desk: S["Desk"] }) {
   const [reason, setReason] = useState("");
   const [preview, setPreview] = useState<S["Plan"]>();
   const { signal, plan } = c.body;
+  const policy = desk.trials.find((t) => t.id === c.trial)?.spec.policy;
   const data = desk.datasets.find((d) => d.id === c.dataset);
   const holding = desk.holdings.find((h) => h.id === c.snapshot);
   const leg =
@@ -218,15 +219,17 @@ function Card({ c, desk }: { c: S["Proposal"]; desk: S["Desk"] }) {
             <Badge warn={!open}>{c.status}</Badge>
           </div>
           <h2>
-            {leg && c.status !== "blocked" && c.status !== "watch" ? (
+            {leg && open ? (
               <>
                 {leg.action[0].toUpperCase() + leg.action.slice(1)} {leg.asset}{" "}
                 by {money(Math.abs(Number(leg.feasible)))}
               </>
             ) : c.status === "hold" ? (
               "Keep the current mix"
+            ) : c.status === "superseded" ? (
+              "Replaced proposal"
             ) : (
-              "Review monthly inputs"
+              "Monthly evaluation"
             )}
           </h2>
           {plan && (
@@ -258,7 +261,7 @@ function Card({ c, desk }: { c: S["Proposal"]; desk: S["Desk"] }) {
           )}
           {plan && (
             <>
-              <h3>Funding the change</h3>
+              <h3>{open ? "Funding the change" : "Sizing at evaluation"}</h3>
               <p>
                 {money(plan.available)} available
                 {plan.netting &&
@@ -277,7 +280,7 @@ function Card({ c, desk }: { c: S["Proposal"]; desk: S["Desk"] }) {
           <details>
             <summary>Rule, limits and evidence</summary>
             <p>
-              {desk.policy.rule} {desk.policy.limits} {desk.policy.freshness}
+              {policy?.rule} {policy?.limits} {policy?.freshness}
             </p>
             <p>
               {data?.info.source} · {data?.stream} v{data?.rev} ·{" "}
@@ -328,9 +331,10 @@ function Card({ c, desk }: { c: S["Proposal"]; desk: S["Desk"] }) {
         {open && (
           <>
             <p>
-              Follow the target at the next session close proxy, or keep your
-              holdings. Deferring keeps this deadline. No order or real fill is
-              created.
+              Follow uses the target at the review deadline’s closing price. The
+              paper ledger trades its own holdings, so amounts can differ from
+              this snapshot. Skip keeps the current mix. Deferring keeps this
+              deadline. No order or real fill is created.
             </p>
             <label>
               Reason (optional)

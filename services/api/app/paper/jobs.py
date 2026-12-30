@@ -89,7 +89,8 @@ def check_lineage(db, row, sources):
             and clean(j.freeze_card(db, card, row["at"], replay=True)) == record,
             "Decision history changed at cutoff",
         )
-    j.require(m["cards"][0]["snapshot"] == digest(m["opening"]), "Opening holdings changed")
+    opening = next((r for r in m["cards"] if r["body"]["status"] != "blocked"), None)
+    j.require(opening and opening["snapshot"] == digest(m["opening"]), "Opening holdings changed")
 
 
 def load(engine, ident):
@@ -208,7 +209,7 @@ def once(engine, storage):
     with engine.begin() as c:
         db = DB(c)
         db.lock()
-        j.require(db.one("select mode from workspace")["mode"] in ("test", "demo"), "Local only")
+        j.local_only(db)
         job = lease(db, wall(db), ["paper"])
     if not job:
         return False
