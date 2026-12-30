@@ -51,3 +51,11 @@ jobs:
           make investigation-demo STEP=catchup
           make investigation-verify verify restore
       - run: docker build -t research:check .
+      - name: Check packaged review modules and web bundle offline
+        run: |
+          docker run --rm --network none research:check python -c '
+          from app import http
+          from app.review import jobs, routes
+          assert (http.ROOT / "apps/web/dist/index.html").is_file()
+          assert (http.ROOT / "services/api/migrations/versions/005_review.py").is_file()
+          '
