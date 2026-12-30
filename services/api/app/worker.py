@@ -64,6 +64,10 @@ def lease(db: DB, at, kinds):
     # Serialize expiry recovery with the transition to sending. Otherwise a
     # reclaimer can miss the uncommitted attempt, then lease the send again.
     db.lock()
+    if {"paper", "investigate", "weekly", "screen"}.intersection(kinds):
+        from .paper.journal import local_only
+
+        local_only(db)
     if "mail" in kinds:
         recover_mail(db, at)
     db.run(
@@ -86,6 +90,10 @@ def lease(db: DB, at, kinds):
 
 def fence(db: DB, job, at):
     db.lock()
+    if job.get("kind") in ("paper", "investigate", "weekly", "screen") and not db.one(
+        "select mode from workspace where mode in ('demo','test') for share"
+    ):
+        raise Stale()
     if not db.one(
         """select key from work where key=:k and state='leased' and token=:token
         and until_at>:at for update""",
@@ -287,8 +295,16 @@ class Worker:
                 destination = db.one("select destination from delivery where key=:k", k=key)[
                     "destination"
                 ]
+                consent_at = at
+                if key.startswith("weekly:"):
+                    from .delivery import Capture
+                    from .review.history import now as review_now
+
+                    if not isinstance(self.mail, Capture):
+                        raise Stale()
+                    consent_at = review_now(db)
                 if destination != getattr(self.mail, "destination", "capture") or (
-                    not key.startswith("test:") and not prefs(db, at)["spec"]["email"]
+                    not key.startswith("test:") and not prefs(db, consent_at)["spec"]["email"]
                 ):
                     db.run("update delivery set status='cancelled' where key=:k", k=key)
                     finish(db, job, at, state="cancelled")

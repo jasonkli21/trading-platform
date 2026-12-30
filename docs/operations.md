@@ -82,7 +82,7 @@ A minimal reconstructed dataset looks like this. Extend bars to every session ne
 
 ### Scheduling, recovery and rollback
 
-Run `make paper-worker` continuously or `make paper-tick` for one sweep and up to 20 jobs. The paper consumer uses wall-clock leases even with a stopped scenario clock. REPORTS=off only affects M1. It is safe to restart the consumer. Lost tokens cannot publish. A scheduled evaluation is identified by trial (including its portfolio), session and revision. The first review after close uses the inputs confirmed by that review. A missed window stays blocked. Reconfirm practice holdings within 24 hours of each signal close. The separate journal uses those reviewed snapshots. The paths start at the first eligible forward evaluation using its practice snapshot and subsequently rebalance their own capital. Earlier missed decisions stay in the journal. A restated raw price or deposit in the ledger period, or a changed prior action, stops the forward calculation. Fork a separate study. A later distribution adjustment must refer to original ex-date units even across a split. Changes to a snapshot do not rewrite the paths or imply executed activity.
+Run `make paper-worker` continuously or `make paper-tick` for one sweep and up to 20 jobs. The paper consumer uses wall-clock leases even with a stopped scenario clock. REPORTS=off pauses daily and weekly publication while allowing paper work. It is safe to restart the consumer. Lost tokens cannot publish. A scheduled evaluation is identified by trial (including its portfolio), session and revision. The first review after close uses the inputs confirmed by that review. A missed window stays blocked. Reconfirm practice holdings within 24 hours of each signal close. The separate journal uses those reviewed snapshots. The paths start at the first eligible forward evaluation using its practice snapshot and subsequently rebalance their own capital. Earlier missed decisions stay in the journal. A restated raw price or deposit in the ledger period, or a changed prior action, stops the forward calculation. Fork a separate study. A later distribution adjustment must refer to original ex-date units even across a split. Changes to a snapshot do not rewrite the paths or imply executed activity.
 
 For a scripted walkthrough, use only a disposable demo with no prior paper imports. Follow the README. The scenario sets the paper clock to October 30, independently of the M1 August clock. The correct and close commands advance it deliberately. Do not mix the scenario with personal files.
 
@@ -90,7 +90,74 @@ Check failed work in Experiments. Query work by kind='paper' and state locally. 
 
 Stop the paper consumer and restart the API with PAPER=off to retain reading and replay while pausing new work. For rollback keep revision 004 and its backup. Use compatible code on the upgraded database or restore a matched pre-upgrade pair in isolation. Do not run an old reset or quarantine command against 004.
 
+## Isolated weekly review
+
+Revision 005 adds a review clock, append-only event streams with separate commit markers, an extraction reservation ledger and a dedicated paper exchange journal. Migration leaves daily objects and paper engine inputs untouched. Stop writers, dump 004 with PostgreSQL 16 and copy its exact private object directory and checkout before upgrading. Run `make migrate build verify` on populated demo data. On an empty database, seed a scenario before verification. Roll back by restoring both pre-upgrade copies into an unused database and directory with the old checkout and uv.lock. Keep the newer history separately. Never reseed to migrate.
+
+### Offline walkthrough
+
+Use an empty database ending in `_demo` with its own absolute OBJECTS location. The [README](../README.md) includes Compose setup. For native PostgreSQL, set PGHOST=127.0.0.1, PGPORT, PGUSER and local authentication first. These example names must be unused. Use a trusted local machine, leave provider variables unset and keep the API bound to loopback.
+
+```sh
+createdb weekly_demo
+export MODE=demo LOCAL_PORT="$PGPORT" RESTORE_SOURCE=weekly_demo
+export DATABASE_URL="postgresql+psycopg://$PGUSER@127.0.0.1:$PGPORT/weekly_demo"
+export OBJECTS="$PWD/.private/weekly"
+make setup build
+make investigation-demo STEP=original
+make api
+```
+
+Continue in another shell with the same exports. Refresh the browser between steps. The stages are cumulative, record milestones and never rewind. Earlier demo workspaces remain readable after migration. The M3 seed deliberately refuses to mix its synthetic history into an existing study.
+
+| Command | Expected result |
+| --- | --- |
+| `make investigation-demo STEP=amended` | Research retains −10% beside +2%. Inspect two conflicting shipment accounts and the missing peer. Review LAB0 and LAB10 without changing the portfolio. |
+| `make investigation-demo STEP=missing` | Only four shares recorded. A statement mismatch blocks attribution. |
+| `make investigation-demo STEP=unmatched` | Two fills and a cancellation. The balances tie but allocation is still unresolved. |
+| `make investigation-demo STEP=reconciled` | Scripted confirmation of Lab-10 links. Review the four counterfactuals and observed close separately. |
+| `make investigation-demo` | First Saturday issue, local timeout recovery and paper differences. Repeat safely. |
+| `make investigation-demo STEP=correction` | F3 replaces F2 with a $2 fee. Closing equity falls to $1,047 and comparisons disappear. The first weekly issue survives. |
+| `make investigation-demo STEP=restored` | F4 restores the $1 fee. Review corrected and original issues in Today. |
+| `make investigation-demo STEP=catchup` | Recover through November 7 with separate Saturday cutoffs, a scripted M2 resize, a rejected trial and a second, incomplete Practice interval. |
+| `make investigation-verify verify` | Recompute retained review outputs and check all daily objects and paper runs. Stop all writers before `make restore`. |
+
+For hands-on review stop at missing. In Portfolio download complete.csv. Use Enter one event for F2 or select the full file, preview, confirm, then match Tape/F1 and Tape/F2 to Lab-10. Reimport the full file after manual entry to include cancellation C1. Import correction.csv and restore.csv in sequence and explicitly rematch each replacement. Open Earlier balances and matches. An unrelated execution remains in equity. A changed tab must refresh and preview again. Keep owner experiments and the scripted walkthrough in separate databases.
+
+### Activity contract v1
+
+Only synthetic intervals and approved instrument IDs are available. Do not upload real statements. The JSON body of `POST /v1/fills/imports` contains one field, `csv_text`. Both entry methods use the same UTF-8 parser. Maximum 256 KiB, 500 rows, 1,024 field characters per row, exact header order, explicit decimal strings up to eight fractional places and an ISO execution timestamp with offset. Use opaque aliases. The synthetic examples are available at `GET /v1/fills/examples/complete`, `missing`, `correction` and `restore`.
+
+```csv
+version,portfolio,source,order,event,asset,side,kind,executed,quantity,total,price,currency,fee,settlement,reference,convention
+1,Lab,Tape,A,F1,FABX,buy,fill,2026-08-04T10:00:00-04:00,4,10,101,USD,1,2026-08-05,,incremental
+1,Lab,Tape,A,F2,FABX,buy,fill,2026-08-05T11:00:00-04:00,2,10,103,USD,1,2026-08-06,,incremental
+1,Lab,Tape,A,C1,FABX,buy,cancel,2026-08-05T12:00:00-04:00,4,10,0,USD,0,2026-08-05,,incremental
+```
+
+Use buy or sell. Quantities and total order size are positive and in shares on the execution date. Adjust the order total across splits. Cancellation covers the full open remainder only and carries zero price and fee. Use a new event ID and a same-source reference for correct or reverse. Correct replaces a live fill on its original order, instrument, side and time. Reverse mirrors the exact economic fields. The parser cannot detect cumulative numbers deliberately mislabeled incremental if all controls also agree. Only same-session or following-session settlement is supported. Buys consume funds immediately. Pending sales do not finance new buys.
+
+Use the existing X-Research and Idempotency-Key headers. Confirm the returned digest at `POST /v1/fills/imports/{id}/confirm` with If-Match set to the preview's prior revision. Use `POST /v1/portfolios/{id}/matches` with event (source/event), proposal (ID or unrelated) and If-Match for the latest book. Inspect `GET /v1/portfolios/{id}/attribution?rev=2`. Commands return 409 for conflicting keys, 412 for stale versions and 422 for invalid confirmations. Row-level errors appear in preview and prevent confirmation. Raw uploads are never retained. Private normalized rows, previews, command responses, event revisions and statement controls live in the local database and backups.
+
+After catchup, try the following row with the same header against Practice. Explicitly link the 40-share sale to the October card. The $49,800 statement then reconciles against the five verified paths. Use the November 2 raw mark and same-session settlement for this synthetic exercise.
+
+```csv
+1,Practice,Tape,A,F1,CHIPS,sell,fill,2026-11-02T10:00:00-05:00,40,40,98,USD,0,2026-11-02,,incremental
+```
+
+### Scheduling and cost controls
+
+The weekly consumer shares the existing leased PostgreSQL queue. `make worker` and `make tick` drain daily work first. `make investigation-tick` processes just review work. Only the local demo and tests can enter this path. The demo's daily and paper clocks remain independent. The owner reads the later review boundary. Advance scenario time explicitly with the stages above. The Saturday schedule uses Pacific calendar time and a previous-exclusive, current-inclusive visibility window. Late corrections append a dated addendum. Missing weeks recover oldest first in bounded sweeps. Quiet means no journal changes in scheduled fictional coverage. No live polling is implied. A sleeping laptop cannot deliver on time.
+
+Set `REPORTS=off` on the worker to hold publication while continuing due research and screens. This does not undo existing intents. The scripted seed itself includes the historical daily fixtures. Opt-in notifications use local capture only. Use `work` to inspect failed investigate, screen or weekly jobs. After fixing a transient problem, retry the exact key as described below. The same investigation retains its prior attempts. A changed basis requires fresh work. A changed code digest requires matching binaries and lockfile. Never edit a manifest to make replay pass.
+
+The optional extraction contract accepts test recordings only. No secret activates it. The default budget is zero, and regular reporting never waits for inference. The strict-free fixture verifies one approved synthetic template, a dedicated non-billable profile and plan evidence younger than a day. It limits requests to two per investigation and ten per rolling day across providers. Lower per-account request, token and neuron windows also apply. Missing usage and interrupted dispatch keep the maximum reserved. No paid fallback exists. Gemini remains disabled. No pricing, account terms, real model quality or production consent has been verified.
+
+`make sandbox-demo` explicitly runs the fictional paper session. The separate local journal and runner never process a recommendation or use credentials. No trading command is registered on the web server. Inspect `GET /v1/paper-differences` or Portfolio. A timeout requires lookup, never a second send. If lookup cannot prove identity, leave the session frozen. A missing dividend stays separate from unexplained residual cash. The simulator provides no evidence about a real broker.
+
 ## Connected local operation
+
+**Hold.** The following runbook is for a separately authorized operator after evidence and release review. Do not run connected smoke checks during isolated development.
 
 Use a terminal with the following settings for migration and the owner API. On the worker, additionally export the two provider settings from a secure source. Keep secrets out of shell history.
 
@@ -135,7 +202,7 @@ Run `make worker` continuously or invoke `make tick` every minute. A local worke
 
 ## Backup, retention and recovery
 
-Run `make restore` with PostgreSQL 16 client tools. It targets research_demo on LOCAL_PORT (default 55439) and the matching absolute OBJECTS directory (default .private/demo). Use version 16 client binaries on PATH. A newer pg_dump can emit settings the version 16 server rejects. Stop writers first. The script creates a mode-0700 backup directory, dumps the database, copies objects, restores into a new disposable database, runs read-only verification and drops only that new database. The backup bundle remains private. Use `make replay` for all reports or `(cd services/api && .venv/bin/python -m app.cli replay REPORT_UUID)` for one. A missing or changed object blocks replay and identifies the unavailable revision. No source client or sender is constructed on the replay path.
+Run `make restore` with PostgreSQL 16 client tools. It targets RESTORE_SOURCE (default research_demo, must end in _demo) on LOCAL_PORT (default 55439) and the matching absolute OBJECTS directory (default .private/demo). Use version 16 client binaries on PATH. A newer pg_dump can emit settings the version 16 server rejects. Stop writers first. The script creates a mode-0700 backup directory, dumps the database, copies objects, restores into a new disposable database, runs read-only verification and drops only that new database. The backup bundle remains private. Use `make replay` for all reports or `(cd services/api && .venv/bin/python -m app.cli replay REPORT_UUID)` for one. A missing or changed object blocks replay and identifies the unavailable revision. No source client or sender is constructed on the replay path.
 
 For hosted recovery, stop dispatch first. Take consistent PostgreSQL backups or a Neon recovery point and retain the corresponding private object generations. Copy the selected generations into files named by their SHA-256 keys. Restore the dump into a separate local database ending in _connected, using isolated credentials, no provider secrets, no hosted flags, no worker, and egress denied except local Postgres. Point OBJECTS at the copied directory. Set PGOPTIONS to `-c default_transaction_read_only=on` and run `make verify`. Compare known artifact digests before resuming ingestion. Reconcile expired leases and uncertain sends first. Never reinitialize a connected workspace as a demo.
 

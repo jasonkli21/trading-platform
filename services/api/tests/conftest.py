@@ -13,8 +13,10 @@ def setup(tmp_path, monkeypatch):
         db = DB(c)
         db.check(s)
         db.run(
-            "truncate paper_visibility,draft,availability,entity,version,command,poll,incident,work,scheduled,delivery,inbox,throttle cascade"
+            "truncate review_visibility,sandbox_event,extraction_reservation,paper_visibility,draft,availability,entity,version,command,poll,incident,work,scheduled,delivery,inbox,throttle cascade"
         )
-        db.run("update workspace set paper_time=null,simulated=null,heartbeat=null,duplicates=0")
+        db.run(
+            "update workspace set review_time=null,paper_time=null,simulated=null,heartbeat=null,duplicates=0"
+        )
     yield engine, s
     engine.dispose()

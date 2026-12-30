@@ -29,11 +29,24 @@ jobs:
         run: |
           cd services/api
           .venv/bin/alembic upgrade 003
-          .venv/bin/python -m app.cli seed
+          .venv/bin/python -m app.cli seed quiet
+          .venv/bin/alembic upgrade 004
+          .venv/bin/python -m app.cli paper-demo
+          .venv/bin/python -m app.cli paper-verify
       - run: make demo && make demo && make tick && make replay
       - run: pnpm --dir apps/web exec playwright install --with-deps chromium
       - run: make e2e
       - run: make paper-demo && make paper-demo STEP=correct && make paper-demo STEP=close && make paper-verify
       - run: sudo apt-get update && sudo apt-get install -y postgresql-client-16
       - run: PATH="/usr/lib/postgresql/16/bin:$PATH" make restore
+      - name: Replay and restore the isolated weekly review
+        env:
+          DATABASE_URL: postgresql+psycopg://postgres:local@127.0.0.1:55439/review_demo
+          RESTORE_SOURCE: review_demo
+        run: |
+          export PATH="/usr/lib/postgresql/16/bin:$PATH" OBJECTS="$RUNNER_TEMP/review-objects"
+          PGPASSWORD=local createdb -h 127.0.0.1 -p 55439 -U postgres review_demo
+          make investigation-demo
+          make investigation-demo STEP=catchup
+          make investigation-verify verify restore
       - run: docker build -t research:check .

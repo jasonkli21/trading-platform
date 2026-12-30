@@ -19,6 +19,10 @@ def main():
         choices=[
             "seed",
             "paper-demo",
+            "investigation-demo",
+            "investigation-tick",
+            "investigation-verify",
+            "sandbox-demo",
             "paper-tick",
             "paper-worker",
             "paper-verify",
@@ -47,7 +51,35 @@ def main():
     engine = database(s)
     now = clock(engine, s)
     storage = store(s)
-    if action.startswith("paper-"):
+    if action.startswith("investigation-") or action == "sandbox-demo":
+        from .paper.journal import Conflict
+        from .review import demo, sandbox
+        from .review import jobs as review_jobs
+
+        if s.mode != "demo" or s.hosted:
+            raise SystemExit("Requires isolated demo mode")
+        try:
+            if action == "investigation-demo":
+                demo.demo(engine, s, args.arg)
+            elif action == "sandbox-demo":
+                sandbox.run(engine, sandbox.RUNNER, args.arg == "confirm", sandbox.Exchange())
+            elif action == "investigation-tick":
+                review_jobs.tick(engine, s.env.get("REPORTS") != "off")
+            if action == "investigation-verify":
+                from .paper.jobs import verify_all
+
+                print("Verified paper runs", verify_all(engine, storage))
+            with engine.connect() as c:
+                db = DB(c)
+                db.run("set transaction isolation level repeatable read,read only")
+                count = review_jobs.verify(db)
+                if not count and action == "investigation-verify":
+                    raise SystemExit("No review history")
+                print("Verified review streams", count)
+                print(encode(sandbox.reconcile(sandbox.history(db, sandbox.SESSION))))
+        except Conflict as exc:
+            raise SystemExit(exc.message) from None
+    elif action.startswith("paper-"):
         from .paper import jobs, journal
         from .paper.demo import seed as seed_paper
 
@@ -79,10 +111,10 @@ def main():
             db.lock()
             db.check(s)
             db.run(
-                "truncate paper_visibility,draft,availability,entity,version,command,poll,incident,work,scheduled,delivery,inbox,throttle cascade"
+                "truncate review_visibility,sandbox_event,extraction_reservation,paper_visibility,draft,availability,entity,version,command,poll,incident,work,scheduled,delivery,inbox,throttle cascade"
             )
             db.run(
-                "update workspace set paper_time=null,simulated=null,heartbeat=null,duplicates=0"
+                "update workspace set review_time=null,paper_time=null,simulated=null,heartbeat=null,duplicates=0"
             )
     elif action == "seed":
         stage = args.arg or "corrected"
@@ -118,6 +150,12 @@ def main():
             except journal.Conflict as exc:
                 raise SystemExit(exc.message) from None
             print("Verified paper runs", papers)
+            from .review import jobs as review_jobs
+
+            with engine.connect() as c:
+                db = DB(c)
+                db.run("set transaction isolation level repeatable read,read only")
+                print("Verified review streams", review_jobs.verify(db))
         if not reports and not papers:
             raise SystemExit("No matching reports")
         for r in reports:
@@ -148,7 +186,7 @@ def main():
             db = DB(c)
             db.lock()
             if not db.run(
-                """update work set state='ready',attempts=0,due=case when kind='paper' then clock_timestamp() else :at end,reason=null
+                """update work set state='ready',attempts=0,due=case when kind in ('paper','weekly','screen','investigate') then clock_timestamp() else :at end,reason=null
               where key=:k and state='failed' and kind<>'mail'""",
                 k=args.arg,
                 at=now(),
@@ -207,6 +245,10 @@ def main():
         )
         while True:
             worker.tick()
+            if s.mode == "demo" and not s.hosted:
+                from .review import jobs as review_jobs
+
+                review_jobs.tick(engine, s.env.get("REPORTS") != "off")
             if action == "tick":
                 break
             time.sleep(10)

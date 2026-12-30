@@ -41,6 +41,7 @@ import {
 } from "./shared";
 import { Research, Settings, Add } from "./manage";
 import { Paper } from "./paper";
+import { Review } from "./review";
 const pages = [
   "Today",
   "Research",
@@ -469,6 +470,7 @@ function App() {
                 " · retry " + date(String(j.due), data.preferences.spec.zone)}
             </p>
           ))}
+        {demo && <Review page={page} />}
         {page === "Today" ? (
           demo ? (
             <Paper page={page}>

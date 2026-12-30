@@ -77,10 +77,20 @@ def create_app(s: Settings):
         openapi_url=None,
     )
 
+    def isolated():
+        with engine.connect() as c:
+            return DB(c).one("select mode from workspace").get("mode") == s.mode
+
     @app.middleware("http")
     async def private(r: Request, call_next):
         if not await run_in_threadpool(authorize, r, s):
             return JSONResponse({"reason": "unauthorized"}, 403)
+        if (
+            s.mode in ("demo", "test")
+            and r.url.path.startswith("/v1/")
+            and not await run_in_threadpool(isolated)
+        ):
+            return JSONResponse({"reason": "workspace"}, 403)
         if r.method not in ("GET", "HEAD") and s.role == "api":
             origin = s.env["ORIGIN"] if s.hosted else "http://" + r.headers["host"]
             if r.headers.get("origin", origin) != origin or r.headers.get("x-research") != "1":
@@ -154,6 +164,15 @@ def create_app(s: Settings):
                     )["simulated"]
                     or at
                 )
+            if s.mode in ("demo", "test"):
+                # Owner edits share the later local boundary. The daily worker retains its own clock.
+                review_time = db.check(s)["review_time"]
+                if review_time and request.method != "GET":
+                    review_time = db.one(
+                        "update workspace set review_time=review_time+interval '1 microsecond' returning review_time"
+                    )["review_time"]
+                if review_time:
+                    at = max(at, review_time)
             yield db, at
         if request.method != "GET" and s.mode == "connected":
             with engine.begin() as conn:
@@ -349,8 +368,10 @@ def create_app(s: Settings):
 
     if s.mode in {"demo", "test"} and not s.hosted:
         from .paper.routes import mount
+        from .review.routes import mount as mount_review
 
         mount(app, engine, s)
+        mount_review(app, engine, s)
 
     path = ROOT / "apps/web/dist"
     if path.is_dir():

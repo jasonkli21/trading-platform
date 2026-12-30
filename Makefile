@@ -45,3 +45,10 @@ paper-demo: migrate
 	$(API)/python -m app.cli paper-demo $(STEP)
 paper-tick paper-worker paper-verify:
 	$(API)/python -m app.cli $@
+.PHONY: investigation-demo investigation-verify investigation-tick sandbox-demo
+investigation-demo: migrate
+	$(API)/python -m app.cli investigation-demo $(STEP)
+investigation-verify investigation-tick:
+	$(API)/python -m app.cli $@
+sandbox-demo:
+	$(API)/python -m app.cli sandbox-demo confirm

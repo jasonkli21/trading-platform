@@ -1,0 +1,89 @@
+.review {
+  margin-bottom: 28px;
+}
+.review h2 {
+  margin: 8px 0 14px;
+}
+.review .cover h2 {
+  max-width: 29em;
+}
+.review .layout {
+  margin-top: 12px;
+}
+.review label {
+  display: grid;
+  gap: 5px;
+  margin: 14px 0;
+  font-weight: 560;
+  font-size: 0.94rem;
+  min-width: 0;
+}
+.review select,
+.review textarea,
+.review input {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 0.95rem;
+  font-weight: 430;
+}
+.review textarea {
+  min-height: 90px;
+}
+.review summary {
+  min-height: 32px;
+}
+.review .line {
+  margin-block: 9px;
+}
+.review blockquote {
+  margin: 15px 0;
+  padding: 5px 14px;
+  border-left: 3px solid #86afa3;
+}
+.review .sourceRow {
+  margin-block: 14px;
+}
+.review .stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 12px;
+  background: #f2f6f4;
+  padding: 16px;
+  border-radius: 10px;
+  margin: 15px 0;
+}
+.review .stats strong {
+  font-size: 1.2rem;
+  font-variant-numeric: tabular-nums;
+}
+.review .activity {
+  margin: 12px 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.review .entry {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  gap: 10px;
+}
+.review .entry label {
+  margin: 0;
+}
+.review .scroll:focus-visible {
+  outline-offset: -3px;
+}
+@media (max-width: 650px) {
+  .review .cover {
+    padding: 20px;
+  }
+  .review .pad {
+    padding: 17px;
+  }
+  .review .layout {
+    grid-template-columns: 100%;
+  }
+  .review .number {
+    font-size: 1.55rem;
+  }
+}

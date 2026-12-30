@@ -1,8 +1,26 @@
 # Trading Research
 
-A private research inbox and paper decision journal for one owner. Follow a quarterly revenue question, compare an amendment with the original brief, or test a monthly allocation rule on fictional money. No broker connection, order route or actual fill import.
+A private research inbox and paper decision journal for one owner. Follow an amended filing, challenge it against peers and contrary accounts, then reconcile fictional activity with the paper paths.
 
-**Phase 2 is local only.** The [Phase 2 handoff](docs/phase-2-status.md) covers verification and limitations. The [M1 review](docs/phase-1-review.md) still holds connected use pending live provider and recovery evidence. Local demo and test workspaces can use private offline files. Imported holdings are context only. Connected and hosted servers do not mount the paper API. Upgrade through revision 004 and rebuild before restarting services. See [operations](docs/operations.md) for backups, imports, schedules and recovery.
+**Phase 3 is isolated practice only.** See the [implementation handoff](docs/phase-3-status.md) and [M2 release hold](docs/phase-2-review.md). Migrate to 005 with a matched backup before restarting the API and workers. Connected and hosted servers omit the paper and review APIs. Real accounts, external inference, real broker sessions and strategy activation remain held.
+
+## Open a Saturday review
+
+Use the toolchain below and an **empty, disposable** PostgreSQL 16 database. This scenario includes the daily story. Run it separately from the older standalone demos. With the local stack installed it needs no provider keys, subscription, remote worker or paid inference.
+
+```sh
+# Local Compose example after starting db and running make setup
+docker compose exec db createdb -U postgres weekly_demo
+export MODE=demo DATABASE_URL=postgresql+psycopg://postgres:local@127.0.0.1:55439/weekly_demo
+export OBJECTS="$PWD/.private/weekly" RESTORE_SOURCE=weekly_demo
+make investigation-demo
+make investigation-verify verify build
+make api
+```
+
+Open [Today](http://127.0.0.1:8000). The August 8 issue shows why a revenue decline became growth and why the supply question remains open. In **Research**, inspect the two dated results and the separate discovery queue. In **Portfolio**, expand the $52 difference and inspect the unresolved $1 paper discrepancy. **Settings** shows the deterministic fallback.
+
+Run `make investigation-demo STEP=correction`, then `STEP=restored` and `STEP=catchup` in a terminal with the same exports, refreshing between steps. Select earlier issues in Today. For hands-on entry, start a separate fresh demo at `make investigation-demo STEP=missing`. Follow [the activity and restore guide](docs/operations.md#isolated-weekly-review). Never import real fills.
 
 ## Run the synthetic demo
 
@@ -22,7 +40,7 @@ Open [Today](http://127.0.0.1:8000). Run `make worker` in a second terminal to p
 - **Research** shows the issuer, peers, related ETF and evidence timeline. Change the question, pause it or inspect an earlier version.
 - **Settings** shows last checks, gaps and delivery history. Test channel queues a private local capture. No mail credentials are needed.
 
-The demo clock advances only through explicit stages. To step through from a **disposable** demo database, stop both workers and run the following commands individually. Refresh the page after each step. Reset clears every question, report, snapshot and paper trial in that demo database. It refuses test and connected workspaces.
+The demo clock advances only through explicit stages. To step through from a **disposable** demo database, stop both workers and run the following commands individually. Refresh the page after each step. Reset clears every question, report, snapshot, review, activity record and paper trial in that demo database. It refuses test and connected workspaces.
 
 ```sh
 make reset-demo
@@ -79,4 +97,4 @@ Run `make web` alongside the API for Vite development. The built application use
 
 Read the [PRD](docs/PRD.md), [architecture](docs/ARCHITECTURE.md), [Phase 1 plan](docs/TRADING_PHASE_1_IMPLEMENTATION.md) and [implementation prompt](prompts/TRADING_PHASE_1_IMPLEMENTATION_PROMPT.md). The Python package in `services/api/app` supports HTTP, CLI, scheduler and worker entry points. One PostgreSQL database per workspace holds versions, claims, work, manifests and delivery state. Content-addressed private storage holds normalized evidence. The React application in `apps/web` consumes the generated API types.
 
-The [Phase 2 plan](docs/TRADING_PHASE_2_IMPLEMENTATION.md) covers the paper workflow. Model-driven investigations, actual activity, broker simulation, weekly synthesis and streaming remain out of scope.
+The [Phase 2 plan](docs/TRADING_PHASE_2_IMPLEMENTATION.md) covers the paper workflow. The [Phase 3 plan](docs/TRADING_PHASE_3_IMPLEMENTATION.md) covers bounded research, discovery, the local weekly inbox, fictional fills and the paper exchange. Streaming and automatic trading are out of scope.
