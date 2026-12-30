@@ -161,6 +161,7 @@ For rollback stop writers and preserve the new state. Restore the pre-upgrade du
 - Full paper replay caught a scripted resize at the same instant as an already frozen run. I advanced the scenario clock by one microsecond before deciding, matching the HTTP policy. The catch-up regression now verifies all five runs. The final restore used a fresh seed.
 - A record committed across a weekly cutoff could escape both intervals. Confirmation now determines its window. The late-source regression proves inclusion only in the following issue.
 - Typed API checks exposed a missing targeted citation digest. Browser checks exposed a collapsed control and manual-to-CSV transition problem. Both journeys passed again after fixes.
+- The first [push run](https://github.com/jasonkli21/trading-platform/actions/runs/52824463468) passed through browser and paper verification. The Ubuntu 26.04 runner could not install postgresql-client-16 for the restore drills. CI now pins Ubuntu 24.04 to keep the client major aligned with the database service.
 
 ## Gate and release decisions
 
