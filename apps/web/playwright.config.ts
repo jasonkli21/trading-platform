@@ -27,7 +27,7 @@ export default defineConfig({
       DATABASE_URL:
         process.env.BROWSER_DATABASE_URL ??
         "postgresql+psycopg://postgres:local@127.0.0.1:55439/research_browser_demo",
-      OBJECTS: "../../.private/browser",
+      OBJECTS: process.env.BROWSER_OBJECTS ?? "../../.private/browser",
     },
   },
 });

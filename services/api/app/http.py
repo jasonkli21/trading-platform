@@ -85,6 +85,10 @@ def create_app(s: Settings):
             origin = s.env["ORIGIN"] if s.hosted else "http://" + r.headers["host"]
             if r.headers.get("origin", origin) != origin or r.headers.get("x-research") != "1":
                 return JSONResponse({"reason": "origin"}, 403)
+        if r.method == "POST" and r.url.path.startswith("/v1/"):
+            length = r.headers.get("content-length", "")
+            if not length.isdigit() or len(length) > 9 or int(length) > 4 * 1024 * 1024:
+                return JSONResponse({"detail": {"message": "Use a JSON body up to 4 MiB"}}, 413)
         response = await call_next(r)
         response.headers.update(
             {
@@ -342,6 +346,11 @@ def create_app(s: Settings):
             id=id,
         )
         return r
+
+    if s.mode in {"demo", "test"} and not s.hosted:
+        from .paper.routes import mount
+
+        mount(app, engine, s)
 
     path = ROOT / "apps/web/dist"
     if path.is_dir():

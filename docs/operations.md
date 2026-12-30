@@ -1,4 +1,4 @@
-# Phase 1 operations
+# Trading Research operations
 
 ## Local boundary
 
@@ -11,6 +11,82 @@ Use the checked-in Compose configuration or an equivalent PostgreSQL 16 cluster.
 Stop the worker, API and watchdog, preserve a matching database and object backup, then run `make migrate` against each intended workspace with its own MODE and DATABASE_URL. Build the matching client with `make build`. Restart only compatible services. Migration 003 adds an availability table, indexes and insert triggers. Existing originals stay readable. The migration cannot infer historical commit times. Revisit any pre-upgrade live comparison before relying on it.
 
 Connected writes to versions, polls, evidence, theses and reports get markers in the same transaction. A subsequent transaction confirms committed rows against the database clock. Worker and watchdog sweeps recover pending markers. Historical queries use the prefix confirmed at cutoff, while freshness and market-session expectations use the actual cutoff. A crash or delayed confirmation may postpone a finding to the next report. Keep worker and database clocks synchronized and use the serialized application writers. Investigate old markers with `select count(*), min(written) from availability where confirmed is null`. Never backdate confirmation. Demo and test fixtures use their explicit clocks.
+
+## Local paper research
+
+Revision 004 adds an independent paper clock, visibility records, immutable input and review histories, trial stages, runs and result references. Keep the matching code, lockfile, database and object directory together. Upgrade with writers stopped. The existing M1 clock, visibility markers, report inputs and renderers retain their original meaning. Do not use reset-demo for an upgrade.
+
+M2 runs in local demo or automated test mode only. Real holdings are private context. A file cannot set the fictional flag. The server generates practice portfolios. The paper worker is a separate local process. It never calls the mail transport or a data provider. No live or hosted paper path is enabled, including after a successful smoke check.
+
+### A new offline study
+
+Use a fresh database ending in _demo. The examples below assume an already initialized local PostgreSQL instance. Set PGUSER, PGHOST, PGPORT and authentication for your instance. Use an unused database name and an empty private directory. Do not run the synthetic seed in this workspace.
+
+```sh
+export MODE=demo
+createdb study_demo
+export DATABASE_URL="postgresql+psycopg://$PGUSER@127.0.0.1:$PGPORT/study_demo"
+export OBJECTS="$PWD/.private/study"
+mkdir -m 700 "$OBJECTS"
+make migrate build
+make api
+# In another shell with the same configuration
+make paper-worker
+```
+
+Experiments → Daily datasets accepts a local JSON file. Load synthetic series uses the same intake. Review the coverage and ordered instruments. Portfolio offers an independent practice portfolio, a pending-sale case and a cash start per dataset. Use the same practice ID when refreshing a head. Importing a personal snapshot never makes it eligible for a card. Register the sample and tolerances before running the trial. Tolerances in the interface are percentage points. The API takes decimal fractions. New version links a child without changing the parent. Inspect the selected run and the exact inputs. Refresh after a worker pass. Consult the Assumptions section in the [handoff](phase-2-status.md) before interpreting results.
+
+### JSON inputs
+
+Download full examples from the interface or use authenticated local GET /v1/examples/snapshot and /v1/examples/history. POST JSON to /v1/portfolio-imports or /v1/datasets. The app sends X-Research, Idempotency-Key and, for conditional writes, If-Match. Reuse a key only for the identical resource, expected version and body. Requests need a Content-Length up to 4 MiB. Use decimal strings up to eight fractional digits and ISO dates or timestamps with a UTC offset. Keep identifiers opaque. Do not include account numbers or personal details.
+
+```json
+{
+  "portfolio": "Example",
+  "source_revision": "v2",
+  "as_of": "2026-10-30T20:00:00Z",
+  "currency": "USD",
+  "universe": ["WORLD", "CHIPS", "CASHX"],
+  "available": "0",
+  "unsettled": "0",
+  "positions": [
+    {"asset":"WORLD","quantity":"400","mark":"100","marked":"2026-10-30T20:00:00Z"},
+    {"asset":"CHIPS","quantity":"100","mark":"100","marked":"2026-10-30T20:00:00Z"}
+  ],
+  "pending": [{"asset":"CHIPS","value":"-1000"}],
+  "total": "50000"
+}
+```
+
+Use three distinct stable identifiers in broad, sector and bills order. Use each identifier at most once per list. Supply all holdings. A zero position can be omitted. Marks require dates. A declared total requires marks for every holding and must balance within one cent. Cash available is settled cash **before** reservations. Unsettled cash is separate. Pending values are signed USD, positive for purchases. Explicitly supply [] when empty. Practice-prefixed IDs are reserved. Review the draft and prior version. Confirm its returned id with the exact prior revision (0 initially). Older dates, duplicate source revisions and competing confirmations cannot replace the head.
+
+A minimal reconstructed dataset looks like this. Extend bars to every session needed. A single row does not qualify for a signal.
+
+```json
+{
+  "stream":"ExampleSeries","revision":1,"source":"Private export",
+  "currency":"USD","universe":["WORLD","CHIPS","CASHX"],
+  "vintage":"reconstructed","basis":"raw-actions","lag_minutes":90,
+  "bars":[{"day":"2026-10-30","open":["99","101","100"],"close":["100","100","100"],"flow":"0"}],
+  "actions":[]
+}
+```
+
+- Supply 1–4,200 consecutive XNYS sessions from January 2, 2020 through October 31, 2035 within common instrument coverage. Every open and close is a positive unadjusted USD triple. Optional flow is a nonnegative external deposit after that close. Start dates represent opening balances as of close. Inception-day deposits and actions must already be reflected in those balances. Negative flows are unsupported.
+- A full replacement uses the next integer revision of the same stream with unchanged identity, source, basis, lag, start and vintage. Do not shorten coverage. Fork a new stream for another universe. Retain all revisions. The original daily Tiingo window and source health are independent.
+- Use reconstructed with raw-actions. The explicit 1–1,440 minute lag begins at the regular close. Optional bar known timestamps can only delay the feature. Declare the lag conservatively from documented publication practice. An upload cannot prove earlier receipt. Historical synthetic and latest series may instead use single-vintage-total-return with an explicit sector level on every row. Do not stitch rebased downloads. Latest is exploratory only. Observed imports can establish a one-session baseline only. Actual prospective evidence comes from persisted reception, confirmation and decision times, never an asserted past receipt.
+- Actions use asset, day, kind and value. A split uses new shares per old share. A dividend uses cash per entitled share on the ex-session and requires payment as a dated session. For example, `{"asset":"CHIPS","day":"2026-10-30","kind":"dividend","value":"1","payment":"2026-11-02"}`. A later adjustment uses a signed per-share difference and original equal to the paid dividend's ex-date. Append that event on a new session. Reject duplicate actions per asset/session. Require exact timing from the source. Use a new study for corrected raw execution prices, splits or a changed historical action schedule.
+- Verify instrument lifetimes, continuity, rights and accuracy independently. A successful import only validates the supplied structure and assumptions. Neither an owner's vintage label nor a passing run establishes provider entitlement or profitability.
+
+### Scheduling, recovery and rollback
+
+Run `make paper-worker` continuously or `make paper-tick` for one sweep and up to 20 jobs. The paper consumer uses wall-clock leases even with a stopped scenario clock. REPORTS=off only affects M1. It is safe to restart the consumer. Lost tokens cannot publish. A scheduled evaluation is identified by trial (including its portfolio), session and revision. The first review after close uses the inputs confirmed by that review. A missed window stays blocked. Reconfirm practice holdings within 24 hours of each signal close. The separate journal uses those reviewed snapshots. The paths start from the first practice snapshot and subsequently rebalance their own capital. Changes to a snapshot do not rewrite the paths or imply executed activity.
+
+For a scripted walkthrough, use only a disposable demo with no prior paper imports. Follow the README. The scenario sets the paper clock to October 30, independently of the M1 August clock. The correct and close commands advance it deliberately. Do not mix the scenario with personal files.
+
+Check failed work in Experiments. Query work by kind='paper' and state locally. After restoring an unavailable input, use the existing CLI retry command with the exact paper job key. A deterministic rule failure requires a new trial. A published result and its five ledger streams live in a verified private object linked to its immutable PostgreSQL manifest and summary. The replay button recomputes without writing. `make paper-verify` checks the complete local paper inventory. `make verify` also checks M1. A code mismatch requires restoring the pinned source and uv.lock. Keep old working copies. Never silently restamp a run. Quarantine retains both dataset and result hashes.
+
+Stop the paper consumer and restart the API with PAPER=off to retain reading and replay while pausing new work. For rollback keep revision 004 and its backup. Use compatible code on the upgraded database or restore a matched pre-upgrade pair in isolation. Do not run an old reset or quarantine command against 004.
 
 ## Connected local operation
 
@@ -57,7 +133,7 @@ Run `make worker` continuously or invoke `make tick` every minute. A local worke
 
 ## Backup, retention and recovery
 
-Run `make restore` with PostgreSQL 16 client tools. It targets only the default local research_demo database and .private/demo. The script creates a mode-0700 backup directory, dumps the database, copies objects, restores into a new disposable database, runs read-only verification and drops only that new database. The backup bundle remains private. Use `make replay` for all reports or `(cd services/api && .venv/bin/python -m app.cli replay REPORT_UUID)` for one. A missing or changed object blocks replay and identifies the unavailable revision. No source client or sender is constructed on the replay path.
+Run `make restore` with PostgreSQL 16 client tools. It targets research_demo on LOCAL_PORT (default 55439) and the matching absolute OBJECTS directory (default .private/demo). Use version 16 client binaries on PATH. A newer pg_dump can emit settings the version 16 server rejects. Stop writers first. The script creates a mode-0700 backup directory, dumps the database, copies objects, restores into a new disposable database, runs read-only verification and drops only that new database. The backup bundle remains private. Use `make replay` for all reports or `(cd services/api && .venv/bin/python -m app.cli replay REPORT_UUID)` for one. A missing or changed object blocks replay and identifies the unavailable revision. No source client or sender is constructed on the replay path.
 
 For hosted recovery, stop dispatch first. Take consistent PostgreSQL backups or a Neon recovery point and retain the corresponding private object generations. Copy the selected generations into files named by their SHA-256 keys. Restore the dump into a separate local database ending in _connected, using isolated credentials, no provider secrets, no hosted flags, no worker, and egress denied except local Postgres. Point OBJECTS at the copied directory. Set PGOPTIONS to `-c default_transaction_read_only=on` and run `make verify`. Compare known artifact digests before resuming ingestion. Reconcile expired leases and uncertain sends first. Never reinitialize a connected workspace as a demo.
 

@@ -1,0 +1,170 @@
+nav {
+  gap: 18px;
+}
+.paper .card,
+.paper .layout > * {
+  min-width: 0;
+}
+.paper summary {
+  cursor: pointer;
+  font-weight: 570;
+  color: var(--green);
+  padding-bottom: 5px;
+}
+.paper pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 350px;
+  overflow: auto;
+  background: #f6f8f6;
+  font: 13px/1.6 monospace;
+  padding: 12px;
+  border-radius: 8px;
+}
+.paper .scroll {
+  overflow: auto;
+  margin: 16px 0;
+  max-width: 100%;
+}
+.paper table {
+  width: 100%;
+  font-size: 0.89rem;
+  text-align: right;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.paper th,
+.paper td {
+  white-space: nowrap;
+  border-bottom: 1px solid var(--line);
+  padding: 10px 7px;
+}
+.paper th {
+  font-weight: 570;
+}
+.paper th:first-child {
+  text-align: left;
+  padding-left: 4px;
+}
+.paper small {
+  display: block;
+  font-weight: 450;
+  color: var(--muted);
+}
+.paper .chosen {
+  background: #eef7ef;
+}
+.paper .curve {
+  width: 100%;
+  height: auto;
+}
+.paper input[type="range"] {
+  padding: 0;
+  accent-color: #146354;
+}
+.paper .loss {
+  color: #9e4624;
+}
+.paper .line select {
+  width: auto;
+  max-width: 100%;
+}
+.paper .cover h2 {
+  font-size: 2.15rem;
+}
+.paper summary + details {
+  margin-top: 6px;
+}
+.paper .card > details:first-child {
+  margin: 0;
+  border: 0;
+}
+.paper details.card {
+  margin: 0;
+}
+.paper .card h2:first-letter {
+  text-transform: uppercase;
+}
+@media (max-width: 1120px) {
+  .nav {
+    grid-template-columns: 1fr auto;
+    height: auto;
+    padding-top: 14px;
+  }
+  nav {
+    grid-row: 2;
+    grid-column: 1/-1;
+    justify-content: space-around;
+    gap: 8px;
+    height: 50px;
+  }
+}
+@media (max-width: 650px) {
+  nav {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    height: auto;
+    gap: 0;
+  }
+  nav a {
+    justify-content: center;
+    min-height: 39px;
+    font-size: 0.87rem;
+  }
+  nav a svg {
+    width: 15px;
+  }
+  .paper .cover h2 {
+    font-size: 1.8rem;
+  }
+  .paper .fields {
+    display: grid;
+    grid-template-columns: 100%;
+  }
+  .paper table {
+    font-size: 0.84rem;
+  }
+  .paper th,
+  .paper td {
+    padding: 8px 5px;
+  }
+}
+.paper .due {
+  margin-top: 6px;
+  font-weight: 600;
+}
+.paper .archived {
+  background: #435e59;
+}
+.paper .amounts th:first-child {
+  max-width: 9em;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.paper .curve polyline {
+  vector-effect: non-scaling-stroke;
+}
+@media (max-width: 560px) {
+  .paper .amounts .scroll {
+    margin-inline: -9px;
+  }
+  .paper .amounts small {
+    font-size: 0.78rem;
+  }
+  .paper .curve {
+    min-height: 106px;
+  }
+}
+.paper .amounts th:first-child {
+  min-width: 4.8em;
+}
+.paper aside .amounts table {
+  font-size: 0.81rem;
+}
+.paper aside .amounts td,
+.paper aside .amounts th {
+  padding-inline: 4px;
+}
+.paper aside .amounts .scroll {
+  margin-inline: -8px;
+}

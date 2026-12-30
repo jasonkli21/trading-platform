@@ -224,3 +224,21 @@ def clock(engine: Engine, s: Settings) -> Clock:
             return DB(c).check(s)["simulated"] or utc()
 
     return now
+
+
+@cache
+def session_open(d: date) -> datetime:
+    return Exchange.calendar().session_open(str(d)).to_pydatetime()
+
+
+@cache
+def next_session(d: date) -> date:
+    return Exchange.calendar().next_session(str(d)).date()
+
+
+@cache
+def month_end(d: date) -> date:
+    from calendar import monthrange
+
+    last = d.replace(day=monthrange(d.year, d.month)[1])
+    return Exchange.calendar().date_to_session(str(last), direction="previous").date()

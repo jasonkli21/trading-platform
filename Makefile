@@ -41,3 +41,7 @@ e2e:
 	$(WEB) test
 restore:
 	bash infra/restore.sh
+paper-demo: migrate
+	$(API)/python -m app.cli paper-demo $(STEP)
+paper-tick paper-worker paper-verify:
+	$(API)/python -m app.cli $@

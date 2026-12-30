@@ -12,7 +12,7 @@ function run(...args: string[]) {
       ...process.env,
       MODE: "demo",
       DATABASE_URL: url,
-      OBJECTS: "../../.private/browser",
+      OBJECTS: process.env.BROWSER_OBJECTS ?? "../../.private/browser",
     },
   });
 }
@@ -147,5 +147,125 @@ test("owner journey", async ({ page }, info) => {
   await dialog.getByText("Coverage at cutoff").click();
   await expect(dialog.getByText(/2026-08-06 · Split/)).toBeVisible();
   await page.keyboard.press("Escape");
+  expect(errors).toEqual([]);
+});
+test("paper owner", async ({ page }, info) => {
+  test.setTimeout(120000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.route("**/*", (route) =>
+    new URL(route.request().url()).origin === "http://127.0.0.1:8059"
+      ? route.continue()
+      : route.abort(),
+  );
+  const snap = async (name: string) => {
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({
+      path: "test-results/" + info.project.name + "-" + name + ".png",
+    });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBeTruthy();
+  };
+  const nav = (name: string) =>
+    page.getByRole("link", { name, exact: true }).click();
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true }).first();
+  cli("reset-demo", "confirm");
+  await page.goto("/#decisions");
+  await expect(page.getByText("No monthly evaluations yet")).toBeVisible();
+  await nav("Portfolio");
+  await button("Preview fictional portfolio").click();
+  await button("Confirm snapshot").click();
+  await expect(page.getByText("Snapshot confirmed.")).toBeVisible();
+  const ticker = "FUND" + "Z".repeat(42);
+  const snapshot = {
+    portfolio: "Offline",
+    source_revision: "one",
+    currency: "USD",
+    as_of: "2026-01-02T20:00:00Z",
+    available: "0",
+    unsettled: "100",
+    universe: [ticker, "SEC", "TBL"],
+    positions: [{ asset: ticker, quantity: "10" }],
+    pending: [{ asset: ticker, value: "-300" }],
+  };
+  const upload = async (body: unknown) =>
+    page.getByLabel("Import holdings JSON").setInputFiles({
+      name: "offline.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(body)),
+    });
+  await upload({ ...snapshot, pending: null });
+  await expect(page.getByRole("alert")).toBeFocused();
+  await upload(snapshot);
+  await expect(page.getByText(ticker, { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Confirm these holdings?" }),
+  ).toBeFocused();
+  await snap("holdings");
+  await button("Confirm snapshot").click();
+  await expect(
+    page.getByText("Imported · context only", { exact: false }),
+  ).toBeVisible();
+  await nav("Experiments");
+  await button("Load synthetic series").click();
+  await expect(page.getByText(/Daily series available/)).toBeVisible();
+  await button("Register trial").click();
+  await page.getByLabel("Minimum drawdown improvement").fill("5");
+  await page.getByLabel("Maximum annual growth loss").fill("1");
+  await button("Freeze and queue trial").click();
+  await expect(
+    page.getByText(/Waiting for the local paper worker/),
+  ).toBeVisible();
+  cli("reset-demo", "confirm");
+  cli("paper-demo");
+  await page.goto("/");
+  await page.reload();
+  await page.getByText(/Paper only · action/).click();
+  await expect(page.getByText("Reduce CHIPS by $5,000")).toBeVisible();
+  await snap("decision");
+  const field = page.getByLabel("Sector target (%)");
+  await field.fill("-1");
+  await field.press("Tab");
+  await expect(button("Preview resize")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("alert")).toBeFocused();
+  await field.fill("12");
+  await button("Preview resize").click();
+  await expect(page.getByText(/Your plan · 80 \/ 12 \/ 8/)).toBeVisible();
+  await snap("resize");
+  await button("Record resize").click();
+  await expect(page.getByText(/Sector target 12%/)).toBeVisible();
+  cli("paper-demo", "close");
+  await nav("Portfolio");
+  await page.reload();
+  await page
+    .getByLabel("Ledger", { exact: true })
+    .selectOption("discretionary");
+  await page.getByText(/Ledger events ·/).click();
+  await expect(page.getByText(/fill CHIPS/)).toBeVisible();
+  await snap("ledgers");
+  await nav("Experiments");
+  await expect(page.getByText("rejected", { exact: true })).toBeVisible();
+  await page.getByLabel("Valuation session").scrollIntoViewIfNeeded();
+  await snap("results");
+  await button("Replay offline").click();
+  await expect(page.getByText(/Replay matched/)).toBeVisible({
+    timeout: 15000,
+  });
+  cli("reset-demo", "confirm");
+  cli("paper-demo");
+  await page.goto("/#decisions");
+  await page.reload();
+  await expect(button("Follow")).toBeVisible();
+  cli("paper-demo", "correct");
+  await button("Follow").click();
+  await expect(page.getByText(/107 above the 101 average/)).toBeVisible();
+  await expect(
+    page.getByText("superseded", { exact: true }).first(),
+  ).toBeVisible();
   expect(errors).toEqual([]);
 });

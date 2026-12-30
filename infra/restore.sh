@@ -11,7 +11,7 @@ bundle=$(mktemp -d "$PWD/.private/restore.XXXXXXXX")
 target="restore_$(date +%s)_$$_demo"
 pg_dump --no-owner --no-privileges -Fc -f "$bundle/db.dump" research_demo
 mkdir "$bundle/objects"
-cp -R .private/demo/. "$bundle/objects/"
+cp -R "${OBJECTS:-$PWD/.private/demo}/." "$bundle/objects/"
 createdb "$target"
 trap 'unset PGOPTIONS; dropdb "$target"' EXIT
 pg_restore --exit-on-error --no-privileges --no-owner -d "$target" "$bundle/db.dump"

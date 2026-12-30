@@ -43,11 +43,7 @@ def dispatch(db: DB, at, reports=True, polling=True):
         incidents(db, at)
 
 
-def lease(db: DB, at, kinds):
-    # A crashed sender may have transmitted. The right to retry ends before I/O.
-    # Serialize expiry recovery with the transition to sending. Otherwise a
-    # reclaimer can miss the uncommitted attempt, then lease the send again.
-    db.lock()
+def recover_mail(db, at):
     db.run(
         """update attempt a set status='uncertain' from work w where w.kind='mail'
       and w.state='leased' and w.until_at<=:t and w.payload->>'key'=a.key and a.status='sending'""",
@@ -61,10 +57,20 @@ def lease(db: DB, at, kinds):
       select 1 from delivery d where d.key=payload->>'key' and d.status='uncertain')""",
         t=at,
     )
+
+
+def lease(db: DB, at, kinds):
+    # A crashed sender may have transmitted. The right to retry ends before I/O.
+    # Serialize expiry recovery with the transition to sending. Otherwise a
+    # reclaimer can miss the uncommitted attempt, then lease the send again.
+    db.lock()
+    if "mail" in kinds:
+        recover_mail(db, at)
     db.run(
         """update work set state='failed',reason='Lease expired at attempt limit'
-      where attempts>=:lim and state='leased' and until_at<=:t""",
+      where attempts>=:lim and state='leased' and until_at<=:t and kind=any(:kinds)""",
         lim=LIMIT,
+        kinds=kinds,
         t=at,
     )
     return db.one(

@@ -18,6 +18,10 @@ def main():
         "action",
         choices=[
             "seed",
+            "paper-demo",
+            "paper-tick",
+            "paper-worker",
+            "paper-verify",
             "reset-demo",
             "replay",
             "worker",
@@ -43,7 +47,31 @@ def main():
     engine = database(s)
     now = clock(engine, s)
     storage = store(s)
-    if action == "reset-demo":
+    if action.startswith("paper-"):
+        from .paper import jobs, journal
+        from .paper.demo import seed as seed_paper
+
+        if s.mode != "demo" or s.hosted:
+            raise SystemExit("Paper commands require isolated local demo mode")
+        try:
+            if action == "paper-verify":
+                print("Verified paper runs", jobs.verify_all(engine, storage))
+                return
+            if s.env.get("PAPER") == "off":
+                raise SystemExit("Paper work paused")
+            if action == "paper-demo":
+                seed_paper(engine, storage, args.arg)
+            while True:
+                jobs.sweep(engine)
+                for _ in range(20):
+                    if not jobs.once(engine, storage):
+                        break
+                if action != "paper-worker":
+                    break
+                time.sleep(5)
+        except journal.Conflict as exc:
+            raise SystemExit(exc.message) from None
+    elif action == "reset-demo":
         if s.mode != "demo" or args.arg != "confirm":
             raise SystemExit("Requires demo mode and confirm")
         with engine.begin() as c:
@@ -51,9 +79,11 @@ def main():
             db.lock()
             db.check(s)
             db.run(
-                "truncate availability,entity,version,command,poll,incident,work,scheduled,delivery,inbox,throttle cascade"
+                "truncate paper_visibility,draft,availability,entity,version,command,poll,incident,work,scheduled,delivery,inbox,throttle cascade"
             )
-            db.run("update workspace set simulated=null,heartbeat=null,duplicates=0")
+            db.run(
+                "update workspace set paper_time=null,simulated=null,heartbeat=null,duplicates=0"
+            )
     elif action == "seed":
         stage = args.arg or "corrected"
         if stage not in STAGES:
@@ -79,7 +109,16 @@ def main():
             print("Verified objects", len(objects))
         if args.arg:
             reports = [r for r in reports if str(r["id"]) == args.arg]
-        if not reports:
+        papers = 0
+        if not args.arg and s.mode in {"demo", "test"}:
+            from .paper import jobs, journal
+
+            try:
+                papers = jobs.verify_all(engine, storage)
+            except journal.Conflict as exc:
+                raise SystemExit(exc.message) from None
+            print("Verified paper runs", papers)
+        if not reports and not papers:
             raise SystemExit("No matching reports")
         for r in reports:
             try:
@@ -94,7 +133,12 @@ def main():
             db = DB(c)
             if db.one("select key from work where state='leased'"):
                 raise SystemExit("Outstanding work leases")
-            referenced = {r["digest"] for r in db.all("select digest from evidence")}
+            referenced = {
+                r["digest"]
+                for r in db.all(
+                    "select digest from evidence union select digest from dataset union select digest from paper_result"
+                )
+            }
         print(
             "Quarantined objects",
             quarantine_orphans(s.objects, referenced, time.time() - 7 * 86400),
@@ -104,7 +148,7 @@ def main():
             db = DB(c)
             db.lock()
             if not db.run(
-                """update work set state='ready',attempts=0,due=:at,reason=null
+                """update work set state='ready',attempts=0,due=case when kind='paper' then clock_timestamp() else :at end,reason=null
               where key=:k and state='failed' and kind<>'mail'""",
                 k=args.arg,
                 at=now(),

@@ -19,3 +19,5 @@
 !services/api/migrations/versions/
 !services/api/migrations/versions/*.py
 !services/api/alembic.ini
+!services/api/app/paper/
+!services/api/app/paper/*.py

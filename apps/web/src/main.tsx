@@ -2,6 +2,9 @@ import { useState, useEffect, useCallback } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Newspaper,
+  Scale,
+  ChartNoAxesCombined,
+  Wallet,
   BookOpen,
   Settings2,
   ArrowRight,
@@ -37,7 +40,15 @@ import {
   Loading,
 } from "./shared";
 import { Research, Settings, Add } from "./manage";
-const pages = ["Today", "Research", "Settings"];
+import { Paper } from "./paper";
+const pages = [
+  "Today",
+  "Research",
+  "Decisions",
+  "Experiments",
+  "Portfolio",
+  "Settings",
+];
 function Brand() {
   return (
     <div className="brand">
@@ -394,7 +405,15 @@ function App() {
           <Brand />
           <nav>
             {pages.map((p, i) => {
-              const Icon = [Newspaper, BookOpen, Settings2][i];
+              if (!demo && i >= 2 && i <= 4) return null;
+              const Icon = [
+                Newspaper,
+                BookOpen,
+                Scale,
+                ChartNoAxesCombined,
+                Wallet,
+                Settings2,
+              ][i];
               return (
                 <a
                   href={"#" + p.toLowerCase()}
@@ -409,7 +428,11 @@ function App() {
           </nav>
           <span className={"mode " + (demo ? "demo" : "")}>
             {demo ? <FlaskConical /> : <ShieldCheck />}
-            {demo ? "Synthetic demo" : "Connected"}
+            {demo
+              ? pages.slice(2, 5).includes(page)
+                ? "Local demo"
+                : "Synthetic demo"
+              : "Connected"}
           </span>
         </div>
       </header>
@@ -420,7 +443,8 @@ function App() {
             <Add />
           ) : (
             <div className="line muted">
-              {date(data.now, data.preferences.spec.zone, true)}
+              {!pages.slice(2, 5).includes(page) &&
+                date(data.now, data.preferences.spec.zone, true)}
               <button onClick={reload} aria-label="Refresh" className="icon">
                 <RefreshCw />
               </button>
@@ -435,18 +459,28 @@ function App() {
               Worker heartbeat missing. Research and delivery may be delayed.
             </p>
           )}
-        {data.jobs.map((j) => (
-          <p key={String(j.key)} className="notice">
-            {String(j.key)} · {String(j.state)} ·{" "}
-            {String(j.reason ?? "publication pending")}
-            {j.state === "ready" &&
-              " · retry " + date(String(j.due), data.preferences.spec.zone)}
-          </p>
-        ))}
+        {data.jobs
+          .filter((j) => j.kind !== "paper")
+          .map((j) => (
+            <p key={String(j.key)} className="notice">
+              {String(j.key)} · {String(j.state)} ·{" "}
+              {String(j.reason ?? "publication pending")}
+              {j.state === "ready" &&
+                " · retry " + date(String(j.due), data.preferences.spec.zone)}
+            </p>
+          ))}
         {page === "Today" ? (
-          <Home />
+          demo ? (
+            <Paper page={page}>
+              <Home />
+            </Paper>
+          ) : (
+            <Home />
+          )
         ) : page === "Research" ? (
           <Research />
+        ) : demo && page !== "Settings" ? (
+          <Paper page={page} />
         ) : (
           <Settings />
         )}
