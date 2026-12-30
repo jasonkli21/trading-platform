@@ -284,7 +284,7 @@ def extract(engine, profile, investigation, excerpt, transport, *, clock=utc):
     key = digest(source)
     state, cached = reserve(engine, profile, key, investigation, maximum, at)
     if state != "reserved":
-        return cached
+        return validate(excerpt, cached) if cached else None
     output = usage = None
     retry = 0
     status = "invalid"
@@ -296,7 +296,8 @@ def extract(engine, profile, investigation, excerpt, transport, *, clock=utc):
         code, data, hint = transport.post(url, body, timeout=5, redirects=False)
         if code == 429:
             status = "rate limited"
-            retry = max(60, min(86400, int(hint)))
+            retry = 60
+            retry = max(retry, min(86400, int(hint)))
         elif code == 200 and len(data) <= 4096:
             envelope = json.loads(data)
             if profile.provider == "groq":

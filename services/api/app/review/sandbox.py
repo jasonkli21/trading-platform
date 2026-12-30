@@ -48,7 +48,13 @@ def call(exchange, method, path, body, origin=ORIGIN):
     status, result = exchange(method, origin + path, body)
     require(status == 200, "Uncertain paper response")
     if path == "/v2/account":
-        require(result == dict(id=ACCOUNT, paper=True, live=False), "Unproved paper account")
+        require(
+            type(result) is dict
+            and result == dict(id=ACCOUNT, paper=True, live=False)
+            and result["paper"] is True
+            and result["live"] is False,
+            "Unproved paper account",
+        )
     else:
         require(
             result["account"] == ACCOUNT and result["client_order_id"] == body["client_order_id"],

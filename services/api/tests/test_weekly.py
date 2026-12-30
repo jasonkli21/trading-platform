@@ -71,7 +71,9 @@ def test_catchup(setup):
         records = events(db, "weekly")
         assert len(set(r["name"] for r in records)) == 14
         assert records[-1]["body"]["output"]["decisions"]
-        assert any(r["body"]["output"]["status"] == "quiet" for r in records)
+        missed = next(r["body"]["output"] for r in records if r["name"].startswith("2026-08-22"))
+        assert missed["status"] == "partial"
+        assert any("Investigation overdue" in g for g in missed["gaps"])
         assert jobs.verify(db)
 
 
@@ -158,3 +160,47 @@ def test_restart_retry_tampered_record(setup):
         db.run("update review_event set body='{}' where kind='weekly'")
         with pytest.raises(Conflict):
             jobs.verify(db)
+
+
+def test_late_prediction_and_withdrawn_label():
+    claim = dict(
+        name="x",
+        at="2026-08-04T12:00Z",
+        confirmed="2026-08-06T12:00Z",
+        body=dict(prediction=True, due="2026-08-05T12:00Z", resolver="audit"),
+    )
+    label = dict(name="x", at="2026-08-07T12:00Z", body=dict(value=True, source="audit"))
+    cut = stamp("08-08T16:00")
+    result = weekly.score([claim], [label], cut)
+    assert result["unscorable"] == 1 and result["accuracy"] is None
+    claim["confirmed"] = claim["at"]
+    result = weekly.score([claim], [label, dict(label, body=dict(value=None, source="audit"))], cut)
+    assert result["unscorable"] == result["revised"] == 1
+
+
+def test_late_paper_publication(setup):
+    e, s = setup
+    demo.demo(e, s, "reconciled")
+    demo.advance(e, "11-07T17:01")
+    demo.practice(e, s)
+    jobs.tick(e)
+    with e.connect() as c:
+        issues = events(DB(c), "weekly")
+        assert all(
+            not r["body"]["output"]["trials"] and not r["body"]["output"]["decisions"]
+            for r in issues
+        )
+    demo.advance(e, "11-14T17:00")
+    jobs.tick(e)
+    with e.connect() as c:
+        out = events(DB(c), "weekly")[-1]["body"]["output"]
+        assert out["trials"] and out["decisions"]
+
+
+def test_quiet_without_due_work(setup):
+    e, s = setup
+    demo.demo(e, s, "reconciled")
+    with e.connect() as c:
+        # A synthetic empty interval ends before the next required check.
+        p = weekly.snapshot(DB(c), stamp("08-04T02:00"), stamp("08-07T23:00"), stamp("08-08T16:00"))
+        assert weekly.render(p)["status"] == "quiet"

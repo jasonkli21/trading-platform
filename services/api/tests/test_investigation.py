@@ -11,14 +11,20 @@ from app.review.history import append, events, head
 
 
 def initialize(e, s):
+    from app.review.history import confirm
+
     seed(e, s, "verified")
+    with e.begin() as c:
+        db = DB(c)
+        db.run("update workspace set review_time=:at", at=stamp("08-04T13:00"))
+        append(db, "universe", "liquid", screen.universe())
+    confirm(e)
     with e.begin() as c:
         db = DB(c)
         db.run("update workspace set review_time=simulated")
         q = db.one("select * from version where kind='question'")
         w = db.one("select * from version where kind='watchlist'")
         append(db, "coverage", "suppliers", investigation.specification(q, w))
-        append(db, "universe", "liquid", screen.universe())
         append(db, "tape", "2026-08-04", screen.sample("2026-08-04"))
 
 
@@ -167,3 +173,76 @@ def test_citation_tamper_and_mirror(setup):
     raw["found"][targeted.CUSTOMER][0]["span"][0] = 4
     with pytest.raises(Conflict):
         investigation.evaluate(b["inputs"], raw)
+
+
+def test_universe_revised_before_drain(setup):
+    e, s = setup
+    initialize(e, s)
+    with e.begin() as c:
+        db = DB(c)
+        new = screen.universe()
+        new["members"] = new["members"][1:]
+        append(db, "universe", "liquid", new)
+    jobs.tick(e, False)
+    with e.connect() as c:
+        rows = events(DB(c), "screen")
+        assert [r["name"] for r in rows] == ["1-2026-08-04"]
+        assert rows[0]["body"]["output"]["candidates"][0]["symbol"] == "LAB0"
+
+
+def test_pending_peer_amendment(setup):
+    import json
+
+    from app.core import encode
+
+    e, s = setup
+    initialize(e, s)
+    from app.review.history import confirm
+
+    confirm(e)
+    with e.begin() as c:
+        jobs.schedule(DB(c), False)
+    send = targeted.fixtures()
+
+    def pending(url, **options):
+        response = send(url, **options)
+        if url != targeted.target(targeted.ATLAS, "submissions"):
+            return response
+        data = json.loads(response.data)
+        recent = data["filings"]["recent"]
+        for values in recent.values():
+            values.append(values[0])
+        recent["form"][-1] = "10-Q/A"
+        recent["accessionNumber"][-1] = "9999999903-26-000002"
+        recent["acceptanceDateTime"][-1] = "2026-08-04T18:30:00Z"
+        return targeted.Response(200, response.mime, encode(data).encode())
+
+    jobs.once(e, False, pending)
+    with e.connect() as c:
+        out = head(DB(c), "investigate", "suppliers")["body"]["output"]
+        assert len(out["peers"]) == 1 and out["declining"] == 0
+        assert any("pending" in g.lower() for g in out["gaps"])
+
+
+def test_delayed_tape_excludes_after_close_edit(setup):
+    e, s = setup
+    initialize(e, s)
+    from app.review.history import confirm
+
+    with e.begin() as c:
+        db = DB(c)
+        db.run("update workspace set review_time=:at", at=stamp("08-05T20:01"))
+        append(db, "universe", "liquid", screen.universe())
+    confirm(e)
+    with e.begin() as c:
+        db = DB(c)
+        db.run("update workspace set review_time=:at", at=stamp("08-06T20:01"))
+        for day in ("2026-08-05", "2026-08-06"):
+            append(db, "tape", day, screen.sample(day))
+    jobs.tick(e, False)
+    with e.connect() as c:
+        assert {r["name"] for r in events(DB(c), "screen")} == {
+            "1-2026-08-04",
+            "1-2026-08-05",
+            "2-2026-08-06",
+        }

@@ -2,7 +2,7 @@
 
 A private research inbox and paper decision journal for one owner. Follow an amended filing, challenge it against peers and contrary accounts, then reconcile fictional activity with the paper paths.
 
-**Phase 3 is isolated practice only.** See the [implementation handoff](docs/phase-3-status.md) and [M2 release hold](docs/phase-2-review.md). Migrate to 005 with a matched backup before restarting the API and workers. Connected and hosted servers omit the paper and review APIs. Real accounts, external inference, real broker sessions and strategy activation remain held.
+**Phase 3 is isolated practice only.** See the [independent review](docs/phase-3-review.md), [implementation handoff](docs/phase-3-status.md) and [M2 release hold](docs/phase-2-review.md). Migrate to 005 with a matched backup before restarting the API and workers. Preserve existing 005 review histories with their original code and lockfile. Start the hardened walkthrough in a fresh workspace. Connected and hosted servers omit the paper and review APIs. Real accounts, external inference, real broker sessions and strategy activation remain held.
 
 ## Open a Saturday review
 

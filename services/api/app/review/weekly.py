@@ -36,14 +36,16 @@ def score(claims, results, cut):
             and instant(r["at"]) >= instant(c["due"])
             and r["body"]["source"] == c["resolver"]
         ]
-        if c["prediction"] is None:
+        counts["revised"] += int(len(labels) > 1)
+        if instant(claim["confirmed"]) >= instant(c["due"]) or claim.get("rev", 1) != 1:
+            counts["unscorable"] += 1
+        elif c["prediction"] is None:
             counts["abstained"] += 1
         elif instant(c["due"]) > cut:
             counts["unresolved"] += 1
         elif not labels or labels[-1]["body"]["value"] is None:
             counts["unscorable"] += 1
         else:
-            counts["revised"] += int(len(labels) > 1)
             counts[
                 "correct" if c["prediction"] == labels[-1]["body"]["value"] else "incorrect"
             ] += 1
@@ -65,11 +67,23 @@ def snapshot(db, start, previous, cut):
     claims = events(db, "prediction", known)
     labels = events(db, "label", known)
     gaps = [r["body"]["reason"] for r in window("gap")]
+    runs = events(db, "investigate", known)
+    if not runs:
+        gaps.append("No initial investigation available")
+    else:
+        due = runs[-1]["body"]["output"]["next_check"]
+        if due and instant(due) <= cut:
+            gaps.append("Investigation overdue since " + due)
+    completed = {r["body"]["inputs"]["source"] for r in events(db, "screen", known)}
+    for tape in window("tape"):
+        if tape["digest"] not in completed:
+            gaps.append("Screen unavailable · " + tape["name"])
     for claim in claims:
-        if previous < instant(claim["body"]["due"]) <= cut and not any(
-            r["name"] == claim["name"] for r in labels
+        if (
+            previous < instant(claim["body"]["due"]) <= cut
+            and score([clean(claim)], clean(labels), cut)["unscorable"]
         ):
-            gaps.append("No independent label · " + claim["body"]["claim"])
+            gaps.append("No scorable independent label · " + claim["body"]["claim"])
     return clean(
         dict(
             name=iso(cut),
@@ -89,10 +103,13 @@ def snapshot(db, start, previous, cut):
             decisions=db.all(
                 """select p.id,p.at,p.expires,p.session,p.rev,p.digest,
                  coalesce(d.choice,case when p.expires<=:cut then 'silence' else 'pending' end) choice,
-                 d.confirmed,d.body from proposal p left join lateral (
-                  select d.*,v.confirmed from decision d join paper_visibility v using(stamp)
-                  where d.proposal=p.id and v.confirmed<=:cut order by seq desc limit 1
-                 ) d on true where p.at<=:cut and (p.at>:prior or d.confirmed>:prior
+                 d.confirmed,d.body from proposal p
+                 join review_event seen on seen.kind='seen' and seen.name='proposal/' || p.id::text
+                 left join lateral (
+                  select d.*,greatest(v.confirmed,s.at) confirmed from decision d join paper_visibility v using(stamp)
+                  join review_event s on s.kind='seen' and s.name='decision/' || d.proposal::text || '/' || d.seq::text
+                  where d.proposal=p.id and v.confirmed<=:cut and s.at<=:cut order by d.seq desc limit 1
+                 ) d on true where greatest(p.at,seen.at)<=:cut and (greatest(p.at,seen.at)>:prior or d.confirmed>:prior
                    or (p.expires>:prior and p.expires<=:cut)) order by p.at,p.id""",
                 cut=known,
                 prior=previous,
@@ -100,12 +117,15 @@ def snapshot(db, start, previous, cut):
             trials=db.all(
                 """select r.id,r.trial,p.at,p.summary->>'verdict' verdict,
             p.summary->'comparisons' comparisons,p.digest from paper_run r join paper_result p on p.run=r.id
-            where p.at>:prior and p.at<=:cut order by p.at,r.id""",
+            join review_event s on s.kind='seen' and s.name='result/' || r.id::text
+            where greatest(p.at,s.at)>:prior and greatest(p.at,s.at)<=:cut order by p.at,r.id""",
                 cut=known,
                 prior=previous,
             ),
             reports=db.all(
-                "select id,cutoff,digest,artifact->>'status' status from report where created>:p and created<=:cut order by cutoff",
+                """select id,cutoff,r.digest,artifact->>'status' status from report r
+                join review_event s on s.kind='seen' and s.name='report/' || r.id::text
+                where greatest(created,s.at)>:p and greatest(created,s.at)<=:cut order by cutoff""",
                 p=previous,
                 cut=known,
             ),

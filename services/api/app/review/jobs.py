@@ -1,7 +1,9 @@
 """Additional consumers on the existing queue. No live source or mail capability."""
 
+from datetime import date
+
 from ..config import enqueue, latest
-from ..core import DB, clean, digest
+from ..core import DB, clean, digest, market
 from ..paper.jobs import wall
 from ..paper.journal import local_only, require
 from ..worker import Stale, fence, finish, lease
@@ -57,9 +59,10 @@ def schedule(db, reports=True):
                 ),
                 priority=7,
             )
-    universe = head(db, "universe", "liquid")
-    if universe:
-        for tape in events(db, "tape", known):
+    universes = events(db, "universe", known)
+    for tape in events(db, "tape", known):
+        universe = tape_universe(universes, tape)
+        if universe:
             name = f"{universe['rev']}-{tape['name']}"
             if universe["at"] <= tape["at"] and not head(db, "screen", name):
                 enqueue(
@@ -84,6 +87,25 @@ def schedule(db, reports=True):
         weekly(db, at)
 
 
+def tape_universe(universes, tape):
+    # A late tape cannot use membership learned after that session closed.
+    day = date.fromisoformat(tape["body"]["day"])
+    if not market.is_session(day):
+        return None
+    cutoff = min(market.close(day), tape["confirmed"])
+    return next(
+        (
+            u
+            for u in reversed(universes)
+            if u["name"] == "liquid"
+            and u["seq"] < tape["seq"]
+            and u["confirmed"] <= cutoff
+            and u["body"]["effective"] <= str(day) <= u["body"]["through"]
+        ),
+        None,
+    )
+
+
 def valid(db, kind, p):
     at = now(db)
     if p["engine"] != identity():
@@ -97,9 +119,13 @@ def valid(db, kind, p):
             and investigation.basis(db, p["spec"], db.visible_through(at)) == p["cache"]
         )
     if kind == "screen":
+        known = instant(p["known"])
+        tape = next((r for r in events(db, "tape", known) if r["digest"] == p["source"]), None)
+        universe = tape_universe(events(db, "universe", known), tape) if tape else None
         return (
-            head(db, "universe", "liquid")["digest"] == p["version"]
-            and head(db, "universe", "liquid")["body"] == p["spec"]
+            universe is not None
+            and universe["digest"] == p["version"]
+            and universe["body"] == p["spec"]
             and head(db, "tape", p["tape"]["day"])["body"] == p["tape"]
             and head(db, "tape", p["tape"]["day"])["digest"] == p["source"]
         )

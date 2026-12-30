@@ -127,3 +127,45 @@ def test_reverse_and_unknown_instrument(setup):
         dict(first, event="third", reference="F1"),
     ):
         assert preview(e, a.export([row]))["body"]["errors"]
+
+
+def test_split_neutral_attribution_and_reversal():
+    from app.review.economics import bridge
+
+    spec = lab()
+    spec["actions"] = [dict(day="2026-08-05", kind="split", asset="FABX", value="2")]
+    for b in spec["bars"][2:]:
+        b["open"][0] = b["close"][0] = "50"
+    first = a.parse(example())[0][0]
+    second = dict(first, event="F2")
+    reverse = dict(first, event="undo", kind="reverse", reference="F1")
+    end = post(spec, a.active([first, second, reverse]))["values"][-1]
+    assert (end["cash"], end["quantity"][0], end["nav"]) == (595, 8, 995)
+    after = dict(
+        first,
+        executed="2026-08-05T15:00:00Z",
+        quantity="8",
+        total="8",
+        price="50",
+        fee="0",
+        settlement="2026-08-05",
+    )
+    assert not any(bridge(spec, post(spec, [after]), set()).values())
+
+
+def test_ambiguous_intrasecond_funding_and_wipeout(setup):
+    e, _ = setup
+    with e.begin() as c:
+        a.initialize(DB(c), lab())
+    first = dict(a.parse(example())[0][0], quantity="10", price="99", settlement="2026-08-04")
+    sale = dict(first, order="B", event="F2", side="sell")
+    assert preview(e, a.export([first, sale]))["body"]["errors"]
+    assert preview(
+        e,
+        a.export(
+            [
+                dict(first, price="1", fee="990"),
+                dict(sale, price="1", fee="10", executed="2026-08-04T15:00:00Z"),
+            ]
+        ),
+    )["body"]["errors"]

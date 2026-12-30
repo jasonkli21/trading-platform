@@ -13,6 +13,7 @@ from ..config import Spec
 from ..core import clean, digest
 from ..paper.inputs import Cash, Name, Price
 from ..paper.journal import Conflict, found, match, require
+from ..paper.ledger import InvalidRun
 from .economics import calculate
 from .history import append, head, instant, now
 
@@ -245,6 +246,8 @@ def preview(db, rows, errors):
     if not errors:
         try:
             after = view(dict(spec=spec, entries=book["entries"] + ordered, links=links))
+        except InvalidRun:
+            errors.append("Ledger reconciliation failed or equity exhausted")
         except Conflict as exc:
             errors.append(exc.message)
     return clean(

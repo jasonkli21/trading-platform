@@ -39,7 +39,23 @@ def confirm(engine):
     with engine.begin() as c:
         db = DB(c)
         local_only(db)
+        db.lock()
         db.confirm()
+        if head(db, "coverage", "suppliers"):
+            # M1 demo publications and M2 outputs lack a review-clock commit stamp.
+            # Record first observation in a later transaction, even on late recovery.
+            for row in db.all("""
+                select src.* from (
+                    select 'proposal' kind,id::text id,digest from proposal
+                    union all select 'result',run::text,digest from paper_result
+                    union all select 'report',id::text,digest from report
+                    union all select 'decision',proposal::text || '/' || seq::text,digest from decision
+                ) src where not exists (select 1 from review_event e where e.kind='seen'
+                  and e.name=src.kind || '/' || src.id)
+                order by kind,id"""):
+                append(
+                    db, "seen", row["kind"] + "/" + row["id"], dict(digest=row["digest"]), once=True
+                )
         db.run("""update review_visibility set confirmed=greatest(written,
           coalesce((select review_time from workspace),clock_timestamp())) where confirmed is null""")
 

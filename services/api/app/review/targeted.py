@@ -75,6 +75,9 @@ def request(send: Transport, cik, kind, at, notices=()):
         return [n for n in submissions(cik, data) if datetime.fromisoformat(n["published"]) <= at]
     # The approved contract retains normalized, standalone USD facts only.
     rows = facts(cik, data, notices)
+    # Company facts can lag submissions. Never drop a pending revision.
+    available = {(r["accession"], r["form"], r["period"]) for r in rows}
+    rows.extend(n for n in notices if (n["accession"], n["form"], n["period"]) not in available)
     for row in rows:
         if "value" in row and not re.fullmatch(r"[0-9]{1,18}(?:\.[0-9]{1,6})?", row["value"]):
             raise Fault("Invalid scale")

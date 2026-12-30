@@ -126,3 +126,18 @@ test("manual activity, stale preview and fee correction", async ({ page }) => {
   await expect(review.getByText(/observed vs model/)).toContainText("-$52");
   await snap(page, "matched");
 });
+
+test("weekly corrections point both ways", async ({ page }) => {
+  demo("restored");
+  await page.goto("/");
+  const review = page.locator(".review");
+  await review.getByRole("button", { name: "Open original issue" }).click();
+  await expect(
+    review.getByLabel("Weekly issue").locator("option:checked"),
+  ).toContainText("Original");
+  await review.getByRole("button", { name: "Read latest correction" }).click();
+  await expect(
+    review.getByLabel("Weekly issue").locator("option:checked"),
+  ).toContainText("Correction 2");
+  await snap(page, "addendum");
+});

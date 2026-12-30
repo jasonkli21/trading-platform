@@ -48,8 +48,18 @@ def post(spec, rows):
                                 (asset, side, total * action.value),
                                 remaining * action.value,
                             )
+        # IDs cannot establish which side funded the other at the same instant.
+        sides: dict = defaultdict(set)
+        for fill in by_day[b.day]:
+            if fill["kind"] != "cancel":
+                sides[instant(fill["executed"])].add(fill["side"])
+        require(
+            all(len(group) == 1 for group in sides.values()),
+            "Ambiguous simultaneous buy and sale",
+            422,
+        )
         for r in sorted(
-            by_day[b.day], key=lambda v: (v["executed"], v["kind"] == "cancel", v["event"])
+            by_day[b.day], key=lambda v: (instant(v["executed"]), v["kind"] == "cancel", v["event"])
         ):
             key = (r["source"], r["order"])
             contract = (r["asset"], r["side"], D(r["total"]))
@@ -148,7 +158,15 @@ def bridge(spec, path, unrelated):
         opening = D(prices[str(f["day"])][idx])
         extra = D(0)
         adjusted = qty
-        for a in sorted(spec["actions"], key=lambda a: a["day"]):
+        # Express the reference in the shares outstanding at execution.
+        for a in spec["actions"]:
+            if (
+                a["asset"] == asset
+                and a["kind"] == "split"
+                and spec["bars"][1]["day"] < a["day"] <= str(f["day"])
+            ):
+                reference /= D(a["value"])
+        for a in sorted(spec["actions"], key=lambda a: (a["day"], a["kind"] == "split")):
             if a["asset"] != asset or a["day"] <= str(f["day"]):
                 continue
             if a["kind"] == "split":
@@ -156,11 +174,11 @@ def bridge(spec, path, unrelated):
             elif a["kind"] == "dividend":
                 extra += adjusted * D(a["value"])
         parts = dict(
-            quantity=qty * (terminal - reference),
+            quantity=adjusted * terminal - qty * reference,
             timing=qty * (reference - opening),
             execution=qty * (opening - D(f["price"])),
             fees=-D(f["fee"]),
-            actions=extra + (adjusted - qty) * terminal,
+            actions=extra,
         )
         if f.get("event") in unrelated:
             terms["unrelated"] += sum(parts.values())

@@ -32,6 +32,10 @@ function Source({ id }: { id: string }) {
   );
 }
 
+function change(value: string | null) {
+  return value === null ? "Unverified" : signed(value) + "%";
+}
+
 function Finding({ item }: { item: S["Finding"] }) {
   const { open } = useApp();
   return (
@@ -243,7 +247,7 @@ function Research({ desk }: { desk: Desk }) {
             <select value={run.digest} onChange={(e) => setRef(e.target.value)}>
               {desk.investigations.map((r) => (
                 <option value={r.digest} key={r.digest}>
-                  {date(r.at)} · {signed(r.body.change)}%
+                  {date(r.at)} · {change(r.body.change)}
                   {r.body.delta !== null
                     ? " (" + signed(r.body.delta) + " pp)"
                     : ""}
@@ -358,6 +362,9 @@ function Issue({ desk }: { desk: Desk }) {
         First weekly review due Saturday at 9 am Pacific.
       </p>
     );
+  const versions = desk.issues.filter((i) => i.name === record.name);
+  const newest = versions[0];
+  const original = versions.at(-1)!;
   const w = record.body;
   const last = w.runs.at(-1);
   const a = w.accuracy;
@@ -377,7 +384,7 @@ function Issue({ desk }: { desk: Desk }) {
         <h2>
           {quiet
             ? "No new activity in the review journal"
-            : last && last.delta !== null
+            : last && last.delta !== null && Number(last.delta) !== 0
               ? "Supplier revenue revised by " +
                 signed(last.delta) +
                 " percentage points"
@@ -405,6 +412,14 @@ function Issue({ desk }: { desk: Desk }) {
             ))}
           </select>
         </label>
+        {record.digest !== newest.digest && (
+          <div className="notice">
+            This issue has a later correction.{" "}
+            <button className="link" onClick={() => setRef(newest.digest)}>
+              Read latest correction
+            </button>
+          </div>
+        )}
         {w.correction && (
           <div className="notice">
             <b>Later correction · {date(w.correction.at)}</b>
@@ -412,8 +427,16 @@ function Issue({ desk }: { desk: Desk }) {
             {w.correction.portfolio} v{w.correction.rev} ·{" "}
             {money(w.correction.result.equity)} ·{" "}
             {w.correction.result.gaps.join(" · ") || "Reconciled"}. Original
-            cutoff figures follow.
+            cutoff figures follow.{" "}
+            <button className="link" onClick={() => setRef(original.digest)}>
+              Open original issue
+            </button>
           </div>
+        )}
+        {quiet && (
+          <p>
+            No journal changes. This does not establish live source coverage.
+          </p>
         )}
         {!quiet && (
           <div className="layout">
@@ -422,7 +445,7 @@ function Issue({ desk }: { desk: Desk }) {
                 <>
                   <h3>{last.title}</h3>
                   <p>
-                    {w.runs.map((r) => signed(r.change) + "%").join(" → ")} ·{" "}
+                    {w.runs.map((r) => change(r.change)).join(" → ")} ·{" "}
                     {last.declining}/{last.peers.length} reporting peers
                     declined · coverage {last.peers.length}/{last.eligible}
                   </p>
@@ -432,7 +455,7 @@ function Issue({ desk }: { desk: Desk }) {
                   {w.runs.map((run, i) => (
                     <details key={i}>
                       <summary>
-                        {date(run.known)} · {signed(run.change)}% · evidence
+                        {date(run.known)} · {change(run.change)} · evidence
                       </summary>
                       <Finding item={run} />
                     </details>

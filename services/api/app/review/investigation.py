@@ -206,6 +206,8 @@ def evaluate(p, raw):
                     )
                 )
         reason = item["reason"] if item["proofs"] else None
+        if any(r.get("kind") == "notice" for family in by_period.values() for r in family.values()):
+            reason = "Pending filing verification"
         if not reason and any(
             len(by_period.get(d, {})) != 1 for d in (spec["period"], spec["prior"])
         ):
@@ -227,7 +229,7 @@ def evaluate(p, raw):
             main = change
         else:
             peers.append(dict(name=entity["name"], change=change))
-    accounts = {}
+    accounts: dict[str, set[str]] = {}
     for key in ("supplier", "customer"):
         cik = spec[key]
         for r in raw["found"].get(cik, []):
@@ -242,7 +244,7 @@ def evaluate(p, raw):
                     and r["hash"] == digest("<p>" + r["quote"] + "</p>"),
                     "Narrative locator changed",
                 )
-                accounts[cik] = r["quote"]
+                accounts.setdefault(cik, set()).add(r["quote"])
                 cites.append(
                     dict(
                         **r,
@@ -252,9 +254,9 @@ def evaluate(p, raw):
                 )
         if cik not in accounts:
             gaps.append("Missing " + key + " account")
-    conflict = len(set(accounts.values())) > 1
+    conflict = len(set().union(*accounts.values())) > 1
     if conflict:
-        gaps.append("Supplier and customer disagree on a supply interruption. Cause unresolved.")
+        gaps.append("Conflicting accounts of a supply interruption. Cause unresolved.")
     stop = raw["halt"] or (
         "Conflicting accounts"
         if conflict

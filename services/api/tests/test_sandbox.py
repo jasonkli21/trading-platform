@@ -64,3 +64,11 @@ def test_identity_and_out_of_order(setup):
     assert sb.reconcile([*events, cancel, fill, fill]) == sb.reconcile([*events, fill, cancel])
     with pytest.raises(Conflict):
         sb.reconcile([*events, dict(fill, cumulative="4")])
+
+
+def test_unknown_identity_types(setup):
+    exchange = sb.Exchange()
+    exchange.profile.update(paper=1, live=0)
+    with pytest.raises(Conflict):
+        sb.run(setup[0], sb.RUNNER, True, exchange)
+    assert not exchange.orders

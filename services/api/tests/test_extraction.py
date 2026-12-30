@@ -163,3 +163,45 @@ def test_budget_in_native_units_and_invalid_output(setup):
     assert x.extract(e, POLICY, "run", LINE, t, clock=lambda: AT) is None
     with e.connect() as c:
         assert events(DB(c), "extraction")[0]["body"]["output"] is None
+
+
+def test_cache_rechecks_binding_and_retry_floor(setup):
+    e, _ = setup
+    t = recording()
+    assert x.extract(e, POLICY, "q", LINE, t, clock=lambda: AT)
+    with e.begin() as c:
+        DB(c).run(
+            """update review_event set body=jsonb_set(body,'{output,issuer}','"SYN101"') where kind='extraction'"""
+        )
+    assert x.extract(e, POLICY, "q", LINE, t, clock=lambda: AT) is None
+    assert len(t.requests) == 1
+    fail = x.Recording(b"", [], 429, "invalid")
+    for i in (1, 2):
+        x.extract(
+            e,
+            replace(POLICY, minute=5),
+            "other",
+            LINE.replace("SYN100", f"SYN10{i}"),
+            fail,
+            clock=lambda: AT + timedelta(minutes=2),
+        )
+    assert len(fail.requests) == 1
+
+
+def test_interrupted_dispatch_across_midnight(setup, monkeypatch):
+    e, _ = setup
+    t = recording()
+
+    def killed(self, url, body, **kwargs):
+        self.requests.append((url, body))
+        raise SystemExit
+
+    monkeypatch.setattr(x.Recording, "post", killed)
+    p = replace(POLICY, daily=1)
+    with pytest.raises(SystemExit):
+        x.extract(e, p, "q", LINE, t, clock=lambda: AT)
+    for line in (LINE, LINE.replace("SYN100", "SYN101")):
+        assert x.extract(e, p, "q", line, t, clock=lambda: AT + timedelta(minutes=2)) is None
+    assert len(t.requests) == 1
+    with e.connect() as c:
+        assert DB(c).one("select status from extraction_reservation")["status"] == "reserved"
