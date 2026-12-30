@@ -1,0 +1,43 @@
+export MODE ?= demo
+export DATABASE_URL ?= postgresql+psycopg://postgres:local@127.0.0.1:55439/research_$(MODE)
+API=cd services/api && .venv/bin
+WEB=pnpm --dir apps/web
+.PHONY: setup migrate demo api test build check worker
+setup:
+	uv sync --locked --directory services/api
+	$(WEB) install --frozen-lockfile
+migrate:
+	$(API)/alembic upgrade head
+demo: migrate
+	$(API)/python -m app.cli seed $(STAGE)
+api:
+	$(API)/uvicorn app.main:app --host 127.0.0.1 --no-proxy-headers --no-access-log
+worker:
+	$(API)/python -m app.cli worker
+test:
+	$(MAKE) MODE=test DATABASE_URL=$${TEST_DATABASE_URL:-postgresql+psycopg://postgres:local@127.0.0.1:55439/research_test} migrate pytest
+pytest:
+	$(API)/pytest -q
+schema:
+	$(API)/python -m app.cli schema
+	$(WEB) generate
+build:
+	$(WEB) build
+check:
+	$(API)/ruff check app tests migrations
+	$(API)/ruff format --check app tests migrations
+	$(API)/mypy app
+	$(WEB) lint
+	$(MAKE) build
+web:
+	$(WEB) dev
+replay verify watchdog tick:
+	$(API)/python -m app.cli $@
+smoke:
+	$(API)/python -m app.cli smoke $(SOURCE)
+reset-demo:
+	$(API)/python -m app.cli reset-demo confirm
+e2e:
+	$(WEB) test
+restore:
+	bash infra/restore.sh

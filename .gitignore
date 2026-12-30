@@ -1,0 +1,17 @@
+.DS_Store
+.env*
+!.env.example
+.private/
+*.dump
+*.log
+**/.venv/
+**/__pycache__/
+**/.pytest_cache/
+**/.ruff_cache/
+**/.mypy_cache/
+**/node_modules/
+**/dist/
+**/test-results/
+**/playwright-report/
+apps/web/openapi.json
+*.pyc

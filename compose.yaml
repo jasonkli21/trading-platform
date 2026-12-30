@@ -1,0 +1,17 @@
+services:
+  db:
+    image: postgres:16
+    ports: ["127.0.0.1:55439:5432"]
+    environment:
+      POSTGRES_PASSWORD: local
+      POSTGRES_DB: research_demo
+    volumes:
+      - research-db:/var/lib/postgresql/data
+      - ./infra/local.sql:/docker-entrypoint-initdb.d/local.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "research_demo"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+volumes:
+  research-db:
