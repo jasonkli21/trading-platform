@@ -218,3 +218,64 @@ The [container](../Dockerfile) serves the built client and API from one origin. 
 4. Set PROJECT, REGION, IMAGE (digest), BUCKET, ORIGIN (HTTPS with no trailing slash), IAP_AUDIENCE, TICK_SUB and CHECK_SUB (numeric service account IDs). After separate rollout approval, run `infra/hosted.sh migrate`, then `infra/hosted.sh services`. Verify owner access and denial of wrong subjects, forged headers, direct ingress and cross-origin writes. Check private storage and authorized read-only sources. Run `infra/hosted.sh schedules` last. Alert independently on Scheduler failures, monitor silence and watchdog 503 responses. Monitor the first full exchange session.
 5. Email defaults off. To separately enable it, provision mail-from and mail-key for a verified [Resend sender](https://resend.com/docs/api-reference/emails/send-email), scope the send secret to the worker, set EMAIL_ENABLED=1 and roll both services together. Only the verified owner can opt in from Settings. Hosted channel tests then send actual mail. Never do this in development, CI or replay.
 6. On failure pause both Scheduler jobs. Preserve evidence, inspect the last committed keys and return to a compatible image. Use forward additive migrations and preserve the prior manifest readers. Do not drop data to roll back. After verification restore scheduling, observe bounded catch-up and reconcile any longer gaps.
+
+## Local immediate alerts
+
+**Engineering exception for fictional practice only.** Migration 006 adds an isolated stream journal. No collector starts at API startup. No provider secrets, hosted flags, internet, mail, push, broker, inference or extra service are needed. Use a private machine and loopback Postgres. Keep external egress disabled and leave `HOSTED`, `K_SERVICE`, `ROLE`, mail and provider settings unset. No flag or account entitlement enables a live stream. Use `MODE=demo` and a separate, empty database ending in `_demo` with an absolute private `OBJECTS` directory. The CLI refuses stream scenarios in test and connected mode. The backend tests alone create isolated test fixtures.
+
+### Install or upgrade
+
+Follow the [README](../README.md#try-a-simulated-alert) for the browser walkthrough. For an upgrade stop API, watchdog and all workers. Save the entire 005 checkout and uv.lock with a PostgreSQL 16 custom dump and the corresponding private objects. Keep the retained copy off the public origin. Verify the backup with the original code first. An example for an unused local target follows. Supply the correct PGHOST, PGPORT and PGUSER, and set RESTORE_SOURCE to the original demo database name. Leave DATABASE_URL on the original until after the comparison. Run these commands only on the disposable fictional source.
+
+```sh
+set -e
+umask 077
+bundle=$(mktemp -d)
+pg_dump --no-owner --no-privileges -Fc "$RESTORE_SOURCE" -f "$bundle/005.dump"
+cp -R "$OBJECTS" "$bundle/objects"
+git archive 81634e824a67e0d90fb8afcb709562a4df283b79 > "$bundle/005.tar"
+# This archive applies to the reviewed 005 build only. Preserve any other actual build separately.
+make migrate build verify
+diff -qr "$bundle/objects" "$OBJECTS"
+```
+
+Verify unchanged report digests, paper choices, results, cash, visibility and review revisions against the backup. Do not regenerate history, update hashes or use reset to migrate. Restart only matching services. Keep the full new worktree including untracked files with the 006 backup until it has a committed revision. New stream rows live in PostgreSQL. For a stream-only database create the empty private directory before `make restore`. The general verify and restore paths include stream verification for a local 006 workspace.
+
+### Choose a branch
+
+Use one fresh database per row. In a native cluster create an unused name with `createdb alerts_demo` and set `DATABASE_URL="postgresql+psycopg://$PGUSER@127.0.0.1:$PGPORT/alerts_demo"`, `OBJECTS="$PWD/.private/alerts"`, `RESTORE_SOURCE=alerts_demo` and `LOCAL_PORT="$PGPORT"`. Change the name and paths together between branches. `make stream-demo STEP=opening` creates the first six closes and activates the local controls. The initial policy keeps history and enables no interruption. Use `make stream-demo STEP=<name>` for each stage below in order. The stages never roll time back.
+
+| Stages | What to check |
+|---|---|
+| shadow | One predicted crossing in history, zero dispatches. Start a separate demo for interactive use. |
+| capture → correction | Explicit capture scenario with quiet hours off. Original and linked withdrawal each accepted once locally. Repeating either step creates no new intent. |
+| opening → crossing → continued | Before crossing, save foreground and disable quiet hours. The next breach after rearming is suppressed by the 15-minute cooldown. |
+| opening → disconnected → denied → recovered → fresh | Opt in before disconnect. A recent-history denial leaves a gap. The next explicit repair supplies complete overlapping pages. Two missed episodes enter history quietly. At 09:58 ET the fresh fall may interrupt once. |
+| overflow → recovered | The 34 tentative FABX minutes exceed the 32-minute buffer. A complete rebuild from 09:30 restores all five instruments. No historical interruption. |
+| capture → close | Reconcile 390 regular minutes for each of five symbols against the independent price tape. The previously missed $99.50 update withdraws the original quietly after close. |
+| opening → crossing → correction → filing | For the filing branch first use `make demo STAGE=brief` before opening. Run `make demo STAGE=amending` then the filing step. Repeat the filing step after `make demo STAGE=corrected`. Alternatively run the separate consumer throughout. |
+
+Use `make stream-worker` to run the independent consumer until interrupted. It checks committed research, drains at most 32 batches per pass, handles local capture and scans again after 100 ms. Scenario commands also drain synchronously so a worker is optional. A crashed consumer can resume from the durable cursor. Stop with Ctrl-C. A frozen scenario advances only on injected events or committed filing observations. Keep the machine awake. The collector simulates health, minute, subscription and disconnect frames explicitly. A sleeping machine has no live coverage guarantee. The ordinary worker never consumes the stream cursor. REPORTS=off retains its research-worker scope.
+
+`make stream-verify` uses a repeatable read-only snapshot. It fails on missing or altered history, a pending tail, an unresolved reference mismatch or an unexplained derived difference. A faithfully replayed denial or outage is still a coverage failure. Check the status in addition to the exit code. To inspect the explanation before an update, read the immutable version via Earlier version. The following private queries show the committed receipt order and corrected evidence. Input sequence is the visibility boundary. Wall times are recorded separately from the fixture clock.
+
+```sql
+select seq,body->>'kind',body->>'at',received,written,visible,decided
+from stream_input join stream_step using(seq) order by seq;
+select seq,episode,revision,previous,body->'proof'->>'percent' as move,
+       status,reason,deadline from stream_alert join stream_intent using(id)
+order by position;
+```
+
+Run `make stream-benchmark` and `make stream-benchmark STEP=cadence` in two further empty databases with independent private directories. Stop other consumers first. Both benchmarks create their own concurrent weekly scenario and consumer. The accelerated run uses a fixed zero-cooldown policy, ten symbols and 200 precomputed expected acceptances. The cadence smoke sleeps for one real minute between the last baseline frame and the crossing. Review the reported counts as well as percentiles. The health panel uses database timestamps before commit and includes all accepted channels. The benchmark measures the durable capture commit with a monotonic stopwatch. Never infer device latency from either.
+
+### Controls and recovery
+
+- **Mute or stop.** Markets and amendments are independent topics. A basis point is 0.01 percentage point. The market defaults enter at a decline of 200 basis points and rearm at 100. Market validity is at most 120 seconds after interval end, capped at the regular close. Corrections get their own short deadline. Research reversals are valid for 24 hours from the dated comparison. Eligibility and handoff both check the half-open local quiet interval, including overnight and DST folds. Disable quiet hours explicitly. Stop immediately cancels queued or safely failed intents. To resume, reload the policy, clear the stop checkbox and save. Prior alerts stay in history.
+- **Channel.** Keep a visible tab for foreground. Reload, visibility changes and cursor reset silently load history. A slow reader loses its five-second banner opportunity. Acceptance, reading, dismissal, supersession and expiry are distinct. A read does not trigger a proposal. The local channel test retains a neutral preview in the command table. A single accepted claim can still be lost before display. Check the private history. No OS notification is issued.
+- **Coverage.** Inspect Research or Settings for instrument, last durable minute, incidents, audit, retry and reference mismatches. Two missed simulated transport checks disconnect the feed. An explicit disconnect fences the old generation. Retry after the bounded exponential delay with jitter. The fictional reconnect step advances the scenario clock. A missed minute, unresolved action, halt or mapping doubt blocks the affected symbol. A confirmed empty minute breaks the six-close window. Never manufacture a price. No delayed, daily or alternate venue data can fill a gap.
+- **Denied history or stuck repair.** Stay blocked on a quota, denied page, incomplete response or conflicting update. The scenario retry is manual. Wait for access or the quota window and obtain a complete fresh same-feed snapshot. Reservations use the database clock and are limited to 30 per rolling minute and 300 per UTC day across this one fixture account. Each repair permits at most 16 pages. Reconcile a changed tail again from the open. Do not edit the cursor, source, high-water mark or entitlement. Use `STEP=recovered` only on its matching fictional branch.
+- **Mismatch or stale worker.** Stop dispatch and preserve the database, private objects and exact code. Run stream-verify and inspect the first divergence and affected scope. Stop old processes before restart. A stale generation cannot append or promote. A disconnected scenario can rejoin through its recovery stage. A failed handshake expires after 15 wall seconds. A correct new reference can clear a quarantine after a fresh comparison. Keep the failed receipt. Unexpected drift requires investigation with the matching build.
+- **Capture uncertainty.** Inspect `stream_attempt` by stable alert ID. A proven refusal can retry within validity. Unknown acceptance remains uncertain. Never manually replay an ambiguous handoff. No local test establishes exactly-once external delivery.
+- **Pressure.** The input limit is 64 KiB and 100 messages per live frame, 128 queued batches plus one overflow marker, 4,096 receipts and 32 MiB of normalized input per demo. Input limits exclude PostgreSQL overhead, derived history, policies, command logs, WAL and backups. Monitor physical capacity independently. Stop writers before exhaustion, archive a verified bundle and begin a new disposable run. No automatic retention purge. Never remove recovery inputs in place. Missing evidence makes replay unavailable.
+- **Rollback.** Stop all writers. Retain the 006 bundle separately. Restore the 005 dump to a new empty `_demo` database with `pg_restore --exit-on-error --no-owner --no-privileges -d rollback_demo "$bundle/005.dump"`. Copy the matched objects to another private directory. Use the archived 005 tree and lockfile, point DATABASE_URL and OBJECTS at those copies, and run `PGOPTIONS="-c default_transaction_read_only=on" make verify`. Compare the private inventory before switching. No destructive schema downgrade or connected rollout is supported.

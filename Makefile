@@ -52,3 +52,11 @@ investigation-verify investigation-tick:
 	$(API)/python -m app.cli $@
 sandbox-demo:
 	$(API)/python -m app.cli sandbox-demo confirm
+
+.PHONY: stream-demo stream-worker stream-verify stream-benchmark
+stream-demo stream-benchmark:
+	@test "$(MODE)" = demo && test "$$HOSTED" != 1 && test -z "$$K_SERVICE" || { echo "Isolated demo only"; exit 1; }
+	$(MAKE) migrate
+	$(API)/python -m app.cli $@ $(STEP)
+stream-worker stream-verify:
+	$(API)/python -m app.cli $@

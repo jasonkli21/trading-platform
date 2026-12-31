@@ -2,7 +2,41 @@
 
 A private research inbox and paper decision journal for one owner. Follow an amended filing, challenge it against peers and contrary accounts, then reconcile fictional activity with the paper paths.
 
-**Phase 3 is isolated practice only.** See the [independent review](docs/phase-3-review.md), [implementation handoff](docs/phase-3-status.md) and [M2 release hold](docs/phase-2-review.md). Migrate to 005 with a matched backup before restarting the API and workers. Preserve existing 005 review histories with their original code and lockfile. Start the hardened walkthrough in a fresh workspace. Connected and hosted servers omit the paper and review APIs. Real accounts, external inference, real broker sessions and strategy activation remain held.
+**Phase 3 is isolated practice only.** See the [independent review](docs/phase-3-review.md), [implementation handoff](docs/phase-3-status.md) and [M2 release hold](docs/phase-2-review.md). Migrate to 006 with a matched backup before restarting the API and workers. Preserve existing 005 review histories with their original code and lockfile. Start the hardened walkthrough in a fresh workspace. Connected and hosted servers omit the paper and review APIs. Real accounts, external inference, real broker sessions and strategy activation remain held.
+
+## Try a simulated alert
+
+**Phase 4 is offline only and awaits independent review.** See [the handoff and release holds](docs/phase-4-status.md). The collector accepts fictional protocol messages only. The feature starts disabled. It uses the existing local stack, with $0 incremental provider cost and no credentials.
+
+After `make setup`, use an empty, disposable PostgreSQL 16 database. With the Compose database already running, use the following commands from the repository root.
+
+```sh
+docker compose exec db createdb -U postgres alerts_demo
+export MODE=demo DATABASE_URL=postgresql+psycopg://postgres:local@127.0.0.1:55439/alerts_demo
+export OBJECTS="$PWD/.private/alerts" RESTORE_SOURCE=alerts_demo
+mkdir -m 700 "$OBJECTS"
+make demo STAGE=brief
+make stream-demo STEP=opening
+make build api
+```
+
+Open [Settings](http://127.0.0.1:8000/#settings). Choose **Foreground browser**, uncheck **Quiet hours** and save alerts. The example starts during Pacific quiet hours. Keep [Today](http://127.0.0.1:8000/) visible. In a second terminal with the same exports run each step separately.
+
+```sh
+make stream-demo STEP=crossing
+# Open the alert and inspect six closes. Close the record before continuing.
+make stream-demo STEP=correction
+# Follow Earlier version back to the original.
+make demo STAGE=amending
+make stream-demo STEP=filing
+make demo STAGE=corrected
+make stream-demo STEP=filing
+make stream-verify
+```
+
+FABX falls from $100 to $98. A repeat is silent. The revised $99.50 close withdraws the original. The pending filing remains uncertain until the verified change from −10% to +2%. **Stop immediately** in Settings cancels pending interruptions. A closed or hidden browser receives no banner. The history remains available. No part of this demonstration gives trading authority.
+
+The [operating guide](docs/operations.md#local-immediate-alerts) covers shadow, capture, independent consumer, disconnect, denied history, overflow, close audit, performance and rollback. Use a separate workspace for each branch. Resetting a demo also clears all stream history and policies.
 
 ## Open a Saturday review
 
@@ -97,4 +131,4 @@ Run `make web` alongside the API for Vite development. The built application use
 
 Read the [PRD](docs/PRD.md), [architecture](docs/ARCHITECTURE.md), [Phase 1 plan](docs/TRADING_PHASE_1_IMPLEMENTATION.md) and [implementation prompt](prompts/TRADING_PHASE_1_IMPLEMENTATION_PROMPT.md). The Python package in `services/api/app` supports HTTP, CLI, scheduler and worker entry points. One PostgreSQL database per workspace holds versions, claims, work, manifests and delivery state. Content-addressed private storage holds normalized evidence. The React application in `apps/web` consumes the generated API types.
 
-The [Phase 2 plan](docs/TRADING_PHASE_2_IMPLEMENTATION.md) covers the paper workflow. The [Phase 3 plan](docs/TRADING_PHASE_3_IMPLEMENTATION.md) covers bounded research, discovery, the local weekly inbox, fictional fills and the paper exchange. Streaming and automatic trading are out of scope.
+The [Phase 2 plan](docs/TRADING_PHASE_2_IMPLEMENTATION.md) covers the paper workflow. The [Phase 3 plan](docs/TRADING_PHASE_3_IMPLEMENTATION.md) covers bounded research, discovery, the local weekly inbox, fictional fills and the paper exchange. The [Phase 4 plan](docs/TRADING_PHASE_4_IMPLEMENTATION.md) adds synthetic immediate alerts and replay. Automatic trading remains out of scope.

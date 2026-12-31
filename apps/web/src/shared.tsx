@@ -36,7 +36,7 @@ export async function request<T>(
       "Content-Type": "application/json",
       "X-Research": "1",
       ...(rev === undefined ? {} : { "If-Match": String(rev) }),
-      ...(method === "POST"
+      ...(method === "POST" || key !== undefined
         ? { "Idempotency-Key": key ?? crypto.randomUUID() }
         : {}),
     },

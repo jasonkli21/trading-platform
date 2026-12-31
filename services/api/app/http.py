@@ -369,9 +369,11 @@ def create_app(s: Settings):
     if s.mode in {"demo", "test"} and not s.hosted:
         from .paper.routes import mount
         from .review.routes import mount as mount_review
+        from .stream.routes import mount as mount_stream
 
         mount(app, engine, s)
         mount_review(app, engine, s)
+        mount_stream(app, engine, s)
 
     path = ROOT / "apps/web/dist"
     if path.is_dir():

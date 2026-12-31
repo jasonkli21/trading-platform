@@ -18,6 +18,10 @@ def main():
         "action",
         choices=[
             "seed",
+            "stream-demo",
+            "stream-worker",
+            "stream-verify",
+            "stream-benchmark",
             "paper-demo",
             "investigation-demo",
             "investigation-tick",
@@ -49,6 +53,10 @@ def main():
     role = "worker" if action in {"worker", "tick"} else action
     s = Settings.load(role)
     engine = database(s)
+    if action.startswith("stream-"):
+        from .stream.cli import run
+
+        return run(engine, s, args.arg)
     now = clock(engine, s)
     storage = store(s)
     if action.startswith("investigation-") or action == "sandbox-demo":
@@ -111,7 +119,7 @@ def main():
             db.lock()
             db.check(s)
             db.run(
-                "truncate review_visibility,sandbox_event,extraction_reservation,paper_visibility,draft,availability,entity,version,command,poll,incident,work,scheduled,delivery,inbox,throttle cascade"
+                "truncate stream_control,stream_policy,stream_quota,review_visibility,sandbox_event,extraction_reservation,paper_visibility,draft,availability,entity,version,command,poll,incident,work,scheduled,delivery,inbox,throttle cascade"
             )
             db.run(
                 "update workspace set review_time=null,paper_time=null,simulated=null,heartbeat=null,duplicates=0"
@@ -141,7 +149,7 @@ def main():
             print("Verified objects", len(objects))
         if args.arg:
             reports = [r for r in reports if str(r["id"]) == args.arg]
-        papers = 0
+        papers = streams = 0
         if not args.arg and s.mode in {"demo", "test"}:
             from .paper import jobs, journal
 
@@ -156,7 +164,12 @@ def main():
                 db = DB(c)
                 db.run("set transaction isolation level repeatable read,read only")
                 print("Verified review streams", review_jobs.verify(db))
-        if not reports and not papers:
+                from .stream.verify import verify as verify_stream
+
+                if db.one("select to_regclass('stream_control') present")["present"]:
+                    streams = verify_stream(db)
+                    print("Verified stream receipts", streams)
+        if not reports and not papers and not streams:
             raise SystemExit("No matching reports")
         for r in reports:
             try:

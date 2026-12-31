@@ -324,3 +324,34 @@ Run in shadow before enabling push. Track provider lag, receipt-to-decision late
 | G6 | Inject out-of-order bars, a feed gap, buffer overflow, duplicate delivery and a restart. Match batch features and eligible actions before resuming. Measure latency and confirm no stale push during recovery. |
 
 Run domain, database, migration, API and browser tests in CI against synthetic fixtures. Include an outbound network denial test for replay. Run provider smoke tests separately with read-only data credentials. Never attach real customer payloads to test failures. Record outstanding launch gates in the repository as implementation proceeds.
+
+## 11. Implemented M4 boundary · migration 006
+
+[Stream modules](../services/api/app/stream/) implement section 8 locally. Production and connected servers omit these routes. There is no WebSocket client, HTTP provider client, key loader, mail adapter, broker or inference dependency in the stream transport. An injected exchange consumes the IEX-shaped subscription contract. Bytes, HTTP status and synthetic provenance come from in-process fixtures. The only service connection is the existing local PostgreSQL database. The single owner uses the existing trusted-loopback boundary. See [operations](operations.md#local-immediate-alerts).
+
+| Boundary | Contract |
+|---|---|
+| Receipt | A single generation per simulation owns the confirmed feed. One normalized JSONB batch per frame in `stream_input` gets an ordered sequence under a dedicated advisory transaction lock. The input includes fixture time, scope and effective policy. Wall reception precedes decoding. The next transaction observes the committed prefix and records visibility. |
+| Price | Keyed by stable fixture instrument, IEX, raw one-minute basis and XNYS minute start. Source sequence and publication are unknown. Equal content retains the receipt without adding a revision. A first updated bar supersedes an original. Further conflicting versions require a pinned same-feed overlap. The separate revision counter and previous receipt distinguish A→B→A. |
+| Rule | Six consecutive regular-session closes. Compare exact decimals in basis points. First valid window establishes a baseline. A breach remains active to the rearm threshold. Cooldown starts at a qualifying economic crossing, including a missed one. Each minute keeps its effective parameters. Recompute the bounded session with a rolling deque and compare every boundary with independent sorted rational arithmetic. Settings are prospective. Changing levels starts a new baseline. |
+| Publication | Optimistic computation outside the writer transaction. Generation, prior projection digest, cursor and recovery tail fence commits. `stream_step`, episode revisions, local inbox and channel intents commit with the cursor. Receipts survive crashes before publication. There is no general-queue job kind. A pending tail bars dispatch. |
+| Recovery | Explicit simulated health checks, scope-specific gaps, bounded buffer, overlapping paged snapshots from the open, per-minute coverage proof and independent fixture comparison. A changed tail requires a fresh audit. No inferred zero-volume prices. Repaired crossings enter history silently. Original delivery, version links and expiry remain intact. |
+| Research | Observe committed M1 theses after the activation boundary. Verify the prior and amended comparisons against dated evidence, the same prior-year denominator and an amendment. Deduplicate by source evidence ID. No dependency on report generation. |
+| Delivery | One stage per policy revision, one channel per alert revision. Dispatch checks current permission, simulated time and elapsed wall time, coverage, supersession and original acceptance. A local transaction commits receipt and acceptance. Browser acceptance denotes a foreground claim after fetching detail. Read and dismissal are separate dated records. Missed responses do not cause a new interruption. |
+| Replay | Verify the immutable inputs, policies, original receipt sequence, derived state digest, alert bodies, links, deadlines, attempts and final intents in a read-only snapshot. Repaired history uses the full fixture at a common watermark and never changes prior knowledge. Keep matching source and lockfile with all backups. |
+
+### Owner API
+
+All paths below use the existing `/v1` prefix. Commands require `X-Research` and `Idempotency-Key`. A conflicting key returns 409. A stale policy returns 412. Invalid bodies return 422. Reads are uncached. There is no web ingest route.
+
+| Resource | Use |
+|---|---|
+| GET alerts/stream | Short same-origin polling returns only run, cursor, boundary, revision, reset and pending IDs. Missing or changed run, a future cursor or a lag exceeding 40 positions resets to history silently. |
+| GET alerts and alerts/{position} | Newest first, 40 per page, exclusive `before` cursor. Position identifies a single immutable revision. Includes earlier/later positions and separate acknowledgment and expiry. |
+| POST alerts/{position}/receive | A visible client passes the current run. Only the first timely foreground claimant receives an affirmative result for a new command. |
+| POST alerts/{position}/acknowledge | Explicit `action=read` or `action=dismissed`. |
+| GET and PUT alert-preferences | Read the active revision, subscribed instruments and next quiet boundary. Write the complete policy using If-Match. |
+| POST alert-preferences/stop and alert-preferences/test | Stop using the current policy even if the editor is stale. Test records a neutral local command result. |
+| GET stream/health | Connection and symbol coverage, gaps, repairs, duplicates, storage, queue, quota and local acceptance timing. |
+
+The shadow path retains predicted outcomes with no channel handoff. It cannot change to interactive in place. A simulation can never grant connected access. Reassessment of rights, feed completeness, costs, authentication, retention and physical delivery is separate from a local G6 result.

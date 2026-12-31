@@ -1,3 +1,4 @@
+import { Stream } from "./stream";
 import { useState, useEffect, useCallback } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -470,6 +471,7 @@ function App() {
                 " · retry " + date(String(j.due), data.preferences.spec.zone)}
             </p>
           ))}
+        {demo && <Stream page={page} />}
         {demo && <Review page={page} />}
         {page === "Today" ? (
           demo ? (

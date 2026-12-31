@@ -49,13 +49,17 @@ jobs:
           PGPASSWORD=local createdb -h 127.0.0.1 -p 55439 -U postgres review_demo
           make investigation-demo
           make investigation-demo STEP=catchup
-          make investigation-verify verify restore
+          make stream-demo STEP=capture
+          make stream-demo STEP=correction
+          make stream-verify investigation-verify verify restore
       - run: docker build -t research:check .
       - name: Check packaged review modules and web bundle offline
         run: |
           docker run --rm --network none research:check python -c '
           from app import http
+          from app.stream import routes as stream_routes
           from app.review import jobs, routes
           assert (http.ROOT / "apps/web/dist/index.html").is_file()
+          assert (http.ROOT / "services/api/migrations/versions/006_stream.py").is_file()
           assert (http.ROOT / "services/api/migrations/versions/005_review.py").is_file()
           '
