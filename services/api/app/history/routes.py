@@ -8,12 +8,12 @@ from fastapi import Query
 from fastapi.responses import JSONResponse
 from pydantic import AwareDatetime, BaseModel
 
-from ..core import DB, clean, digest
+from ..core import DB, Row, clean, digest, encode
 from ..integrations.policy import Denied, need
 from .corpus import CATALOG, END, START
 from .intake import allowed, guard, load, progress
 from .metrics import parse
-from .reader import Decision, calculate, select
+from .reader import Decision, calculate, eligible_revisions
 from .snapshots import export, freeze, generation, replay
 
 
@@ -29,6 +29,9 @@ class Member(BaseModel):
     gaps: list[str]
     reasons: list[str]
     values: dict[str, str | None]
+    eligible_at: str
+    listing: str
+    filing: str | None
 
 
 class Source(BaseModel):
@@ -42,6 +45,8 @@ class Source(BaseModel):
 
 
 class HistoryView(BaseModel):
+    request: Decision
+    formula: str
     version: int
     files: int
     eligible: int
@@ -68,8 +73,46 @@ class PaperPreview(BaseModel):
     digest: str
 
 
+def display_view(db, q, data, asset, offset):
+    for item in data[0].values():
+        allowed(item["plan"], "display")
+    runs = progress(db)
+    frozen = db.all("select id from history_snapshot order by created desc limit 10")
+    view = calculate(data, q)
+    member: Row = next((m for m in view["members"] if m["security"] == asset), {})
+    selected_refs = {member.get("listing"), member.get("filing")}
+    evidence = []
+    rows = [
+        r
+        for r in eligible_revisions(data, q)
+        if (r["entity"] == asset and r["series"] in ("listing", "daily", "filing"))
+        or r["entity"] in CATALOG
+    ]
+    rows.sort(key=lambda r: (r["ref"] in selected_refs, r["published"], r["ref"]), reverse=True)
+    for r in rows[offset : offset + 25]:
+        body = r["body"]
+        if r["series"] == "filing" and not body.get("missing"):
+            body = dict(
+                accession=body["accession"],
+                form=body["form"],
+                locator=body["locator"],
+                **parse(clean(r)),
+            )
+        evidence.append(dict(r, details=encode(body)))
+    return clean(
+        dict(
+            view,
+            evidence=evidence,
+            version=generation(data[0]),
+            files=len(data[0]),
+            through=runs["through"]["visible"],
+            failures=[r["name"] for r in runs["chunks"] if r["error"]],
+            frozen=[r["id"] for r in frozen],
+        )
+    )
+
+
 def mount(app, engine, s):
-    from ..core import encode
     from ..http import Key, Match
 
     @app.exception_handler(Denied)
@@ -91,40 +134,18 @@ def mount(app, engine, s):
             db.run("set transaction isolation level repeatable read,read only")
             guard(db, s)
             data = load(db, s, audit=True)
-            for item in data[0].values():
-                allowed(item["plan"], "display")
             guard(db, s)
-            runs = progress(db)
-            frozen = db.all("select id from history_snapshot order by created desc limit 10")
-        view = calculate(data, q)
-        evidence = []
-        rows = [
-            r
-            for (a, k, d), r in select(data, q).items()
-            if (a == asset and k in ("listing", "daily", "filing")) or a in CATALOG
-        ]
-        rows.sort(key=lambda r: r["published"], reverse=True)
-        for r in rows[offset : offset + 25]:
-            body = r["body"]
-            if r["series"] == "filing" and not body.get("missing"):
-                body = dict(
-                    accession=body["accession"],
-                    form=body["form"],
-                    locator=body["locator"],
-                    **parse(clean(r)),
-                )
-            evidence.append(dict(r, details=encode(body)))
-        return clean(
-            dict(
-                view,
-                evidence=evidence,
-                version=generation(data[0]),
-                files=len(data[0]),
-                through=runs["through"]["visible"],
-                failures=[r["name"] for r in runs["chunks"] if r["error"]],
-                frozen=[r["id"] for r in frozen],
-            )
-        )
+            return display_view(db, q, data, asset, offset)
+
+    @app.get("/v1/history/{ident}", response_model=HistoryView)
+    def frozen_history(ident: str, asset: str = "NOVA", offset: int = Query(0, ge=0, le=20000)):
+        with engine.connect() as c:
+            db = DB(c)
+            db.run("set transaction isolation level repeatable read,read only")
+            guard(db, s)
+            data, q = replay(db, s, db.one("select * from history_snapshot where id=:i", i=ident))
+            guard(db, s)
+            return display_view(db, q, data, asset, offset)
 
     @app.post("/v1/history", response_model=HistoryFreeze)
     def save(q: Decision, key: Key, match: Match):

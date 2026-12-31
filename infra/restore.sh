@@ -4,7 +4,7 @@ set -euo pipefail
 umask 077
 cd "$(dirname "$0")/.."
 export PGHOST=127.0.0.1 PGPORT="${LOCAL_PORT:-55439}" PGUSER=postgres PGPASSWORD="${PGPASSWORD:-local}"
-unset HOSTED K_SERVICE MAIL_KEY EMAIL_ENABLED SEC_ID TIINGO_TOKEN ROLE
+unset HOSTED K_SERVICE MAIL_KEY EMAIL_ENABLED SEC_ID TIINGO_TOKEN ROLE PGHOSTADDR PGSERVICE PGOPTIONS
 export MODE=demo
 source_db="${RESTORE_SOURCE:-research_demo}"
 [[ "$source_db" =~ ^[a-zA-Z][a-zA-Z0-9_]*_demo$ ]] || { echo "Expected local _demo database" >&2; exit 1; }

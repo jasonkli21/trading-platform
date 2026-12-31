@@ -32,7 +32,7 @@ RESTORE_SOURCE=history_demo LOCAL_PORT="$PGPORT" make restore
 make build api
 ```
 
-`history-demo` runs the scripted protocol checks once, imports all local files, prints the amendment sequence, freezes two views, previews and confirms the generated synthetic triple, and registers an exploratory trial. A repeat rechecks the inventory and existing result. For a files-only workspace start with `make history-sync` and freeze in Research. A fresh 2025 observed cutoff will have no evidence because real imports occurred later. Use reconstructed mode for the fictional timeline. Latest is exploratory.
+`history-demo` runs the scripted protocol checks once, imports all local files, prints the amendment sequence, freezes two views, previews and confirms the generated synthetic triple, and registers an exploratory trial. A repeat rechecks the inventory and existing result. Use **Inspect frozen snapshot** or select an ID under **Recent frozen datasets** to reopen the pinned evidence at its original effective date and cutoff. For a files-only workspace start with `make history-sync` and freeze in Research. A fresh 2025 observed cutoff will have no evidence because real imports occurred later. Use reconstructed mode for the fictional timeline. Latest is exploratory.
 
 | Operation | Command or response |
 | --- | --- |

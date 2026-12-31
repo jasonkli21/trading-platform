@@ -50,20 +50,22 @@ def generation(chunks):
 
 
 def freeze(engine, s, q, version=None, key=None):
+    from ..http import command, conditional
+
+    request = q.model_dump()
     with engine.connect() as c:
         db = DB(c)
         db.run("set transaction isolation level repeatable read,read only")
         guard(db, s)
+        if key and db.one("select key from command where key=:k", k=key):
+            return command(db, key, "history", request, lambda: None)
         data = load(db, s, audit=True)
         guard(db, s)
-    if version is not None and key is None:
-        from ..http import conditional as check
-
-        check(generation(data[0]), version)
+    if version is not None:
+        conditional(generation(data[0]), version)
     obj = artifact(data, q)
     ident = stage(s, obj)
     with transaction(engine, s) as db:
-        from ..http import command, conditional
 
         def insert():
             current = db.all(
@@ -75,8 +77,9 @@ def freeze(engine, s, q, version=None, key=None):
             if version is not None:
                 conditional(generation(data[0]), version)
             parent = db.one(
-                "select id from history_snapshot where request->>'day'=:d order by created desc",
-                d=str(q.day),
+                """select id from history_snapshot where request-'cutoff' = cast(:q as jsonb)-'cutoff'
+                   order by created desc limit 1""",
+                q=encode(request),
             )
             need(
                 db.one("select count(*) n from history_snapshot")["n"] < 100
@@ -88,13 +91,13 @@ def freeze(engine, s, q, version=None, key=None):
             values(:i,:e,cast(:q as jsonb),cast(:s as jsonb),:p) on conflict do nothing""",
                 i=ident,
                 e=obj["economic"],
-                q=encode(q.model_dump()),
+                q=encode(request),
                 s=encode(data[0]),
                 p=parent.get("id"),
             )
             return dict(id=ident, economic=obj["economic"])
 
-        return command(db, key, "history", q.model_dump(), insert) if key else insert()
+        return command(db, key, "history", request, insert) if key else insert()
 
 
 def replay(db, s, row, data=None):
@@ -134,6 +137,8 @@ def export(data, q):
             ),
             "Unconfirmed membership",
         )
+        for _, listing in changes:
+            allowed(data[0][listing["chunk"]]["plan"], "export")
     ds = [d for d in days() if d <= q.day]
     need(ds and ds[-1] == q.day, "Choose a session close")
     rows = []
@@ -153,6 +158,10 @@ def export(data, q):
             allowed(data[0][r["chunk"]]["plan"], "export")
             b = r["body"]
             if b["action"]:
+                need(
+                    b["action"]["asset"] == a and b["action"]["day"] == str(d),
+                    "Action identity differs from its bar",
+                )
                 actions.append(b["action"])
             if a == TRIPLE[1]:
                 sector.append(b)

@@ -31,12 +31,19 @@ export function DataHistory() {
   const [offset, setOffset] = useState(0);
   const [comparison, pin] = useState<Comparison>();
   const [refresh, reload] = useState(0);
+  const [frozen, setFrozen] = useState("");
   const params = new URLSearchParams({
     ...choice,
     cutoff: choice.cutoff + "Z",
     asset,
     offset: String(offset),
   });
+  const path = frozen
+    ? "history/" +
+      frozen +
+      "?" +
+      new URLSearchParams({ asset, offset: String(offset) })
+    : "history?" + params;
   return (
     <details
       className="card pad history"
@@ -64,6 +71,7 @@ export function DataHistory() {
                 mode: String(form.get("mode")),
               });
               setOffset(0);
+              setFrozen("");
               reload(refresh + 1);
             }}
           >
@@ -112,6 +120,7 @@ export function DataHistory() {
                   });
                   setAsset("NOVA");
                   setOffset(0);
+                  setFrozen("");
                 }}
               >
                 {k}
@@ -119,9 +128,14 @@ export function DataHistory() {
             ))}
           </div>
           <Results
-            key={params.toString() + refresh}
-            path={"history?" + params}
+            key={path + refresh}
+            path={path}
             choice={choice}
+            frozen={frozen}
+            inspect={(id) => {
+              setFrozen(id);
+              setOffset(0);
+            }}
             asset={asset}
             pick={(a) => {
               setAsset(a);
@@ -141,6 +155,8 @@ export function DataHistory() {
 function Results({
   path,
   choice,
+  frozen,
+  inspect,
   asset,
   pick,
   comparison,
@@ -150,6 +166,8 @@ function Results({
 }: {
   path: string;
   choice: Choice;
+  frozen: string;
+  inspect: (id: string) => void;
   asset: string;
   pick: (a: string) => void;
   comparison?: Comparison;
@@ -162,15 +180,25 @@ function Results({
   const [preview, setPreview] = useState<S["PaperPreview"]>();
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  if (!data) return <Loading error={error} />;
+  if (!data)
+    return (
+      <>
+        {frozen && (
+          <button onClick={() => inspect("")}>Return to current history</button>
+        )}
+        <Loading error={error} />
+      </>
+    );
   const selected = data.members.find((m) => m.security === asset);
   const label =
-    choice.mode +
+    data.request.mode +
     " · " +
-    choice.day +
+    data.request.day +
     " as of " +
-    choice.cutoff.replace("T", " ") +
-    " UTC";
+    new Date(data.request.cutoff)
+      .toISOString()
+      .replace("T", " ")
+      .replace("Z", " UTC");
   async function run(id?: string) {
     setBusy(true);
     setMessage("");
@@ -198,25 +226,28 @@ function Results({
   return (
     <>
       <p>
-        <strong>{label}</strong> · {data.eligible} eligible · {data.observed}{" "}
-        priced · {data.excluded} excluded · {data.unresolved} unresolved
+        <strong>
+          {frozen && "Frozen · "}
+          {label}
+        </strong>{" "}
+        · {data.eligible} eligible · {data.observed} priced · {data.excluded}{" "}
+        excluded · {data.unresolved} unresolved
       </p>
-      <p>
-        {data.files} confirmed files · Daily sync through{" "}
-        {data.through ?? "unknown"} · {data.frozen.length} recent snapshots{" "}
-        {data.failures.length > 0 && "· Failed " + data.failures.join(", ")}
-      </p>
+      {frozen ? (
+        <button onClick={() => inspect("")}>Return to current history</button>
+      ) : (
+        <p>
+          Current intake · {data.files} confirmed files · Daily sync through{" "}
+          {data.through ?? "unknown"} · {data.frozen.length} recent snapshots{" "}
+          {data.failures.length > 0 && "· Failed " + data.failures.join(", ")}
+        </p>
+      )}
       {data.frozen.length > 0 && (
         <details>
           <summary>Recent frozen datasets</summary>
           {data.frozen.map((id) => (
             <p key={id}>
-              <button
-                onClick={() => {
-                  setPreview(undefined);
-                  setSnapshot(id);
-                }}
-              >
+              <button onClick={() => inspect(id)}>
                 Select {id.slice(0, 12)}
               </button>{" "}
               {id}
@@ -290,7 +321,7 @@ function Results({
                   Yield slope {selected.values.slope_bp ?? "—"} bp
                 </p>
                 <details>
-                  <summary>All metrics · history/1</summary>
+                  <summary>All metrics · {data.formula}</summary>
                   <p>
                     Ratios are fractions. Windows count sessions. A dash
                     indicates insufficient or unsupported inputs.
@@ -353,16 +384,23 @@ function Results({
             )}
           </div>
           <div className="history-actions">
-            <button className="primary" disabled={busy} onClick={() => run()}>
-              Freeze snapshot
-            </button>
+            {!frozen && (
+              <button className="primary" disabled={busy} onClick={() => run()}>
+                Freeze snapshot
+              </button>
+            )}
             {snapshot && (
-              <button disabled={busy} onClick={() => run(snapshot)}>
+              <button onClick={() => inspect(snapshot)}>
+                Inspect frozen snapshot
+              </button>
+            )}
+            {(frozen || snapshot) && (
+              <button disabled={busy} onClick={() => run(frozen || snapshot)}>
                 Preview paper dataset
               </button>
             )}
           </div>
-          {snapshot && <p>Frozen {snapshot}</p>}
+          {(frozen || snapshot) && <p>Frozen {frozen || snapshot}</p>}
           {preview && (
             <p>
               Synthetic · {preview.assets.join(" / ")} · {preview.sessions}{" "}

@@ -9,13 +9,13 @@ from uuid import uuid4
 
 from sqlalchemy import make_url
 
-from ..core import DB, clean, digest, encode, utc
+from ..core import DB, clean, digest, encode, iso, utc
 from ..integrations import alpaca, fred, story, tape
 from ..integrations.disclosures import Disclosures
 from ..integrations.peer import Peer
 from ..integrations.policy import Denied, Profile, history_scope, local_proof, need, profile
 from ..storage import prepare, store
-from .corpus import MINUTE, fact, files
+from .corpus import MINUTE, check_daily_coverage, fact, files
 
 
 def guard(db, s):
@@ -193,6 +193,7 @@ def publish(engine, s, name, token, rows, plan):
         0 < len(rows) <= 3000 and describe(rows) == plan and plan["bytes"] <= 4194304,
         "Incomplete or changed file",
     )
+    check_daily_coverage(name, rows)
     with engine.connect() as conn:
         guard(DB(conn), s)
     allowed(plan, "store")
@@ -233,6 +234,8 @@ def sync(engine, s, batches=None, read=None):
     added = skipped = 0
     confirm(engine, s)
     for name, rows in files() if batches is None else batches:
+        need(rows, "Missing source rows")
+        check_daily_coverage(name, rows)
         plan = describe(rows)
         token = claim(engine, s, name, plan)
         if not token:
@@ -312,6 +315,7 @@ def load(db, s, sources=None, audit=False):
             need(len(raw) <= 4194304, "File limit")
             need(hashlib.sha256(raw).hexdigest() == m["source"], "Source bytes changed")
             data = json.loads(raw)
+            check_daily_coverage(name, data)
             truth = (
                 expected.get(name)
                 if name != "capture"
@@ -362,7 +366,11 @@ def provider_checks(rows):
     sales = growth(D(latest["value"]), D(latest["comparative_value"]))
     minutes = by_op["bars"]
     need(
-        minutes["request"]["feed"] == "iex" and len(minutes["rows"]) == 9 and sales == D("-.1"),
+        minutes["request"]["feed"] == "iex"
+        and minutes["request"]["adjustment"] == "raw"
+        and [(r["symbol"], r["start"], D(r["close"])) for r in minutes["rows"]]
+        == [("FABX", iso(tape.OPEN + i * MINUTE), D(100)) for i in range(9)]
+        and sales == D("-.1"),
         "Capture coverage",
     )
     runs = [

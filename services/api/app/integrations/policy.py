@@ -269,7 +269,12 @@ def readiness(s):
 def history_scope(s):
     from sqlalchemy import make_url
 
-    return s.mode == "demo" and make_url(s.url).database in (
-        "history_demo",
-        "research_browser_demo",
+    local = (None, "", "127.0.0.1", "::1")
+    return (
+        s.mode == "demo"
+        and make_url(s.url).database in ("history_demo", "research_browser_demo")
+        and s.env.get("PGHOSTADDR") in local
+        and os.getenv("PGHOSTADDR") in local
+        and not s.env.get("PGSERVICE")
+        and not os.getenv("PGSERVICE")
     )

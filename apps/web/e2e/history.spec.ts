@@ -66,5 +66,10 @@ test("compare fictional releases and freeze a daily triple", async ({
   await button("Freeze snapshot").click();
   await button("Preview paper dataset").click();
   await expect(panel.getByText(/WORLD \/ CHIP \/ BILL/)).toBeVisible();
+  await button("Inspect frozen snapshot").click();
+  await expect(panel.getByText(/Frozen · reconstructed/)).toBeVisible();
+  await expect(panel.getByRole("heading", { name: "Sales YoY 2%" })).toBeVisible();
+  await button("Return to current history").click();
+  await expect(button("Freeze snapshot")).toBeVisible();
   cli("app.cli", "reset-demo", "confirm");
 });

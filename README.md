@@ -11,9 +11,9 @@ make setup
 make history-local
 ```
 
-For the interactive version run `make history-serve`. Open [Research](http://127.0.0.1:8000/#research) and expand **Data history**. Pin NOVA's original sales comparison, then choose **Pending**, **Amended** and **Restated**. Look for −10%, a blocked comparison, +2% and −15%. Open the dated filing to inspect its comparative. **Missing** blocks NOVA's rolling return. **Repaired** restores it. Freeze the view and preview the separate WORLD / CHIP / BILL paper dataset. The prepared exploratory trial appears in Experiments.
+For the interactive version run `make history-serve`. Open [Research](http://127.0.0.1:8000/#research) and expand **Data history**. Pin NOVA's original sales comparison, then choose **Pending**, **Amended** and **Restated**. Look for −10%, a blocked comparison, +2% and −15%. Open the dated filing to inspect its comparative. **Missing** blocks NOVA's rolling return. **Repaired** restores it. Freeze the view, select **Inspect frozen snapshot** to reopen its original cutoff and evidence, and preview the separate WORLD / CHIP / BILL paper dataset. The prepared exploratory trial appears in Experiments.
 
-Each command creates a separate private cluster. The noninteractive command stops it after verification. Ctrl-C ends the interactive session. Use the [operating instructions](docs/operations.md#historical-research) for persistent workspaces, [metric and reader contract](docs/history.md) for calculations and [Phase 6 record](docs/phase-6-status.md) for limits. External access, distribution and activation remain held.
+Each command creates a separate private cluster. The noninteractive command stops it after verification. Ctrl-C ends the interactive session. Use the [operating instructions](docs/operations.md#historical-research) for persistent workspaces, [metric and reader contract](docs/history.md) for calculations and [independent Phase 6 review](docs/phase-6-review.md) for gate verdicts and limits. External access, distribution and activation remain held.
 
 ## Try the offline provider workflow
 

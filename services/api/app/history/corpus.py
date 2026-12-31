@@ -315,6 +315,30 @@ def files():
     )
 
 
+def check_daily_coverage(name, rows):
+    ranges = {
+        f"{year}-{half}": (date(year, m, 1), date(year, m + 5, end))
+        for year in range(START.year, END.year + 1)
+        for half, (m, end) in enumerate(((1, 30), (7, 31)))
+    }
+    if name not in ranges:
+        return
+    start, end = ranges[name]
+    listing_events: dict[str, list] = {asset: [] for asset in ASSETS}
+    for change in listings():
+        listing_events[change["entity"]].append((change["day"], change["body"]["status"]))
+    expected = {
+        (asset, day)
+        for d in days()
+        if start <= d <= end
+        for day in [str(d)]
+        for asset, events in listing_events.items()
+        if max(status for status in events if status[0] <= day)[1] not in ("suspended", "delisted")
+    }
+    actual = {(r["entity"], r["day"]) for r in rows if r["series"] == "daily"}
+    need(len(rows) == len(actual) and actual == expected, "Incomplete daily session coverage")
+
+
 def plan(start, end, operation, assets):
     limits = {"daily": 366, "bars-day": 31, "bars-minute": 0, "observations": 3660, "file": 182}
     need(

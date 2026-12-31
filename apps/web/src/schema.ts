@@ -363,6 +363,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/history/{ident}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Frozen History */
+        get: operations["frozen_history_v1_history__ident__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/history/{ident}/preview": {
         parameters: {
             query?: never;
@@ -1741,12 +1758,15 @@ export interface components {
             failures: string[];
             /** Files */
             files: number;
+            /** Formula */
+            formula: string;
             /** Frozen */
             frozen: string[];
             /** Members */
             members: components["schemas"]["Member"][];
             /** Observed */
             observed: number;
+            request: components["schemas"]["Decision"];
             /** Through */
             through: string | null;
             /** Units */
@@ -1833,12 +1853,18 @@ export interface components {
         Member: {
             /** Effective */
             effective: string;
+            /** Eligible At */
+            eligible_at: string;
             /** Expected */
             expected: number;
+            /** Filing */
+            filing: string | null;
             /** Gaps */
             gaps: string[];
             /** Issuer */
             issuer: string;
+            /** Listing */
+            listing: string;
             /** Reasons */
             reasons: string[];
             /** Sector */
@@ -3722,6 +3748,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HistoryFreeze"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    frozen_history_v1_history__ident__get: {
+        parameters: {
+            query?: {
+                asset?: string;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                ident: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryView"];
                 };
             };
             /** @description Validation Error */

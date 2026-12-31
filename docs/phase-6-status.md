@@ -1,5 +1,7 @@
 # Phase 6 engineering handoff
 
+**Independent review.** This handoff records the pre-review implementation and its measurements. Use the [independent Phase 6 review](phase-6-review.md) for current gate verdicts and artifact compatibility. The hardened calculation uses `history/2`. Keep earlier artifacts with their matching source.
+
 **Comparison base** `9674e1d5d597ac0f820c617e6816b2a5cc50e73f`. HEAD matched the reviewed revision. The supplied plan and prompt were the only untracked files at the start. The working tree adds migration 009, app/history, narrow local provider and CLI integration, React history controls and generated API types, browser and backend tests, native runner, CI, packaging and documentation. No commit, push, deployment, live probe or change to prior reviews. The supplied [successful Phase 5 job](https://github.com/jasonkli21/trading-platform/actions/runs/53003602561/job/164115651623) remains evidence for 9674e1d only.
 
 **Decision.** Ready for independent review in an isolated fictional workspace. The reader is usable for bounded offline Phase 7 development with explicit cutoffs. Keep provider verification open, distribution unverified and operational activation held. No inference, notification transport, personal portfolio, real trading, broker paper, recommendation or promotion is authorized.

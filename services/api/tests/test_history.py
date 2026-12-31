@@ -188,8 +188,10 @@ def test_replay(setup, monkeypatch):
     q = decision()
     frozen = freeze(e, s, q)
     assert freeze(e, s, q) == frozen
+    before = set(s.objects.iterdir())
     with pytest.raises(HTTPException):
-        freeze(e, s, q, "0", "stale")
+        freeze(e, s, decision(day="2025-12-29"), "0", "stale")
+    assert set(s.objects.iterdir()) == before
     with e.connect() as conn:
         db = DB(conn)
         db.run("set transaction read only")
@@ -250,6 +252,10 @@ def test_capture_and_guard(setup, monkeypatch):
         data = sync.load(DB(conn), s, audit=True)
         assert len(data[1]) == 7
         assert sync.provider_checks(data[1])["iex_minutes"] == 9
+        bars = next(r for r in data[1] if r["body"]["operation"] == "bars")
+        bars["body"]["body"]["rows"][4]["close"] = "101"
+        with pytest.raises(Denied, match="Capture coverage"):
+            sync.provider_checks(data[1])
     monkeypatch.setenv("HOSTED", "1")
     with pytest.raises(Denied):
         sync.sync(e, s, [])

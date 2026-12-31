@@ -1,6 +1,6 @@
 """Decimal research formulas. All returns and margins are fractions."""
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal as D
 
 from ..integrations.policy import need
@@ -92,6 +92,16 @@ def financial(rows, price, tax=D(".25")):
 
     out = dict(x)
 
+    def trailing(k):
+        facts = history[-4:]
+        if not consecutive(4) or not all(k in h for h in facts):
+            return None
+        for prior, current in zip(rows[-4:], rows[-3:], strict=False):
+            start = current["body"]["facts"]["us-gaap"][k]["units"]["USD"][0]["start"]
+            if date.fromisoformat(start) != date.fromisoformat(prior["day"]) + timedelta(days=1):
+                return None
+        return sum(h[k] for h in facts)
+
     def add(name, fn):
         try:
             out[name] = fn()
@@ -115,11 +125,7 @@ def financial(rows, price, tax=D(".25")):
         ("", x),
         (
             "ttm_",
-            {
-                k: sum(h[k] for h in history[-4:])
-                for k in FLOWS
-                if consecutive(4) and all(k in h for h in history[-4:])
-            },
+            {k: value for k in FLOWS if (value := trailing(k)) is not None},
         ),
     ]:
         if prefix:
@@ -206,7 +212,7 @@ def market_metrics(bars, broad, sector, windows):
         out["close"] = D(bars[-1]["close"])
     if rs:
         out["daily_return"] = rs[-1]
-    if None not in rs:
+    if out.get("close") is not None and None not in rs:
         xs = levels(rs)
         worst, recovered, current = drawdown(xs)
         out.update(level=xs[-1], worst=worst, drawdown=current, recovery_index=recovered)

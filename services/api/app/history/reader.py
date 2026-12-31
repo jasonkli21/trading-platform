@@ -14,6 +14,8 @@ from .corpus import ASSETS, CATALOG, END, MINUTE, START, days
 from .intake import guard, load
 from .metrics import financial, growth, market_metrics, ratio
 
+FORMULA = "history/2"
+
 
 class Decision(Spec):
     day: date = Field(ge=START, le=END)
@@ -42,9 +44,8 @@ class Decision(Spec):
         return self
 
 
-def select(data, q):
+def eligible_revisions(data, q):
     chunks, rows = data
-    selected: dict = {}
     visible = {k: datetime.fromisoformat(v["visible"]) for k, v in chunks.items()}
     for r in rows:
         if r["entity"] == "loopback" or r["day"] > q.day:
@@ -54,43 +55,52 @@ def select(data, q):
             ready = max(ready, visible[r["chunk"]])
         if q.mode != "latest" and ready > q.cutoff:
             continue
+        yield r | dict(ready=ready)
+
+
+def select(data, q):
+    selected: dict = {}
+    for r in eligible_revisions(data, q):
         key = r["entity"], r["series"], r["day"]
         prior = selected.get(key)
         need(not prior or prior["published"] != r["published"], "Ambiguous revision")
         if not prior or prior["published"] < r["published"]:
-            selected[key] = r | dict(ready=ready)
+            selected[key] = r
     return selected
 
 
 def macro(selected, day):
     out: dict = {}
+    periods: dict[str, date] = {}
     for k in CATALOG:
-        rows = sorted((d, r) for (a, t, d), r in selected.items() if a == k and t == "macro")
-        if not rows:
+        releases = {d: r["body"] for (a, t, d), r in selected.items() if a == k and t == "macro"}
+        if not releases:
             continue
-        d, r = rows[-1]
+        d = max(releases)
+        periods[k] = d
         age = (day - d).days
-        value = r["body"]["value"]
+        value = macro_value(k, releases[d])
         v = D(value) if value is not None and age <= (225 if k == "GDP" else 80) else None
         out[k] = v
         out[k + "_age_days"] = age
-        if len(rows) > 1 and v is not None:
-            prior = (
-                selected.get((k, "macro", d.replace(year=d.year - 1)))
-                if k == "CPI"
-                else rows[-2][1]
-            )
-            if prior and prior["body"]["value"] is not None:
-                p = D(prior["body"]["value"])
-                if k == "CPI":
-                    out["inflation_yoy"] = growth(v, p)
-                elif CATALOG[k] == "%":
-                    out[k + "_change_bp"] = (v - p) * 100
-                else:
-                    out[k + "_change"] = v - p
-    if out.get("10Y") is not None and out.get("2Y") is not None:
+        months = d.year * 12 + d.month - 1 - (12 if k == "CPI" else 3 if k == "GDP" else 1)
+        year, month = divmod(months, 12)
+        prior = macro_value(k, releases.get(date(year, month + 1, 1), {}))
+        if prior is not None and v is not None:
+            p = D(prior)
+            if k == "CPI":
+                out["inflation_yoy"] = growth(v, p)
+            elif CATALOG[k] == "%":
+                out[k + "_change_bp"] = (v - p) * 100
+            else:
+                out[k + "_change"] = v - p
+    if out.get("10Y") is not None and out.get("2Y") is not None and periods["10Y"] == periods["2Y"]:
         out["slope_bp"] = (out["10Y"] - out["2Y"]) * 100
     return out
+
+
+def macro_value(series, body):
+    return body.get("value") if body.get("unit") == CATALOG[series] else None
 
 
 def unit(k):
@@ -136,15 +146,28 @@ def calculate(data, q):
         return _calculate(data, q)
 
 
+def share_basis(selected, asset, start, end):
+    for d in days():
+        if not start < d <= end:
+            continue
+        body = selected.get((asset, "daily", d), {}).get("body", {})
+        if body.get("basis") != "raw-actions" or "action" not in body:
+            return "missing share-basis evidence"
+        if body["action"] and body["action"]["kind"] == "split":
+            return "shares precede a split"
+    return None
+
+
 def _calculate(data, q):
     selected = select(data, q)
     ds = [d for d in days() if q.start <= d <= q.day]
     bars = {a: [selected.get((a, "daily", d), {}).get("body") for d in ds] for a in ASSETS}
     context = macro(selected, q.day)
     members = []
+    used: set[str] = set()
     symbols = set()
     eligible = observed = excluded = unresolved = 0
-    for a in ASSETS:
+    for a in [q.instrument] if q.instrument else ASSETS:
         mappings = sorted((d, r) for (e, k, d), r in selected.items() if e == a and k == "listing")
         if not mappings:
             unresolved += 1
@@ -152,6 +175,10 @@ def _calculate(data, q):
         effective, listing = mappings[-1]
         info = listing["body"]
         status = info["status"]
+        sector = "GRID" if info["sector"] == "power" else "CHIP"
+        references = (
+            {"WORLD", sector} - {a} if status == "active" and q.frequency == "day" else set()
+        )
         reasons = []
         if status == "active":
             need(info["symbol"] not in symbols, "Ambiguous XNYS symbol")
@@ -196,14 +223,24 @@ def _calculate(data, q):
             offset = len(ds) - len(bs)
             values = market_metrics(
                 bs,
-                bars["WORLD"][offset:],
-                bars["GRID" if info["sector"] == "power" else "CHIP"][offset:],
+                bars["WORLD"][offset:] if "WORLD" in references else [],
+                bars[sector][offset:] if sector in references else [],
                 q.windows,
             )
             if filings:
-                values.update(financial(clean(filings), values.get("close")))
-                if filings[-1]["body"].get("missing"):
-                    reasons.append(filings[-1]["body"]["missing"])
+                latest = filings[-1]
+                price = values.get("close")
+                basis_issue = share_basis(selected, a, latest["day"], q.day) if price else None
+                values.update(financial(clean(filings), None if basis_issue else price))
+                if basis_issue:
+                    reasons.append(basis_issue)
+                if "share_change" in values and share_basis(
+                    selected, a, filings[-2]["day"], latest["day"]
+                ):
+                    values["share_change"] = None
+                    reasons.append("unverified share-count change")
+                if latest["body"].get("missing"):
+                    reasons.append(latest["body"]["missing"])
                 elif "ttm_sales" not in values:
                     reasons.append("incomplete trailing periods")
             elif info["kind"] == "equity":
@@ -216,8 +253,6 @@ def _calculate(data, q):
             reasons.append("no regular session")
         if status == "active" and values.get("close") is not None:
             observed += 1
-        if q.instrument and a != q.instrument:
-            continue
         values.update(context)
         if status == "active" and q.frequency == "day":
             for w in q.windows:
@@ -228,12 +263,25 @@ def _calculate(data, q):
         if q.metrics:
             reasons.extend("unavailable: " + k for k in q.metrics if values.get(k) is None)
             values = {k: values.get(k) for k in q.metrics}
+        date_set = set(dates)
         refs = [
             r
             for (e, k, d), r in selected.items()
-            if (e in (a, "WORLD", "GRID" if info["sector"] == "power" else "CHIP") or e in CATALOG)
-            and (k != "daily" or d >= q.start)
+            if (e in CATALOG and k == "macro")
+            or (e == a and k in ("listing", "filing"))
+            or (e == a and q.frequency == "minute" and k.startswith("minute/") and d == q.day)
+            or (
+                q.frequency == "day"
+                and k == "daily"
+                and (
+                    (e in references | {a} and d in date_set)
+                    or (
+                        e == a and filings and filings[max(0, len(filings) - 2)]["day"] < d <= q.day
+                    )
+                )
+            )
         ]
+        used.update(r["ref"] for r in refs)
         members.append(
             dict(
                 **info,
@@ -250,12 +298,12 @@ def _calculate(data, q):
                 values={k: display(v) for k, v in values.items()},
             )
         )
-    refs = sorted(r["ref"] for r in selected.values())
+    refs = sorted(used)
     return clean(
         dict(
             origin="synthetic",
             request=q.model_dump(),
-            formula="history/1",
+            formula=FORMULA,
             eligible=eligible,
             observed=observed,
             excluded=excluded,

@@ -59,8 +59,14 @@ jobs:
         run: |
           export PATH="/usr/lib/postgresql/16/bin:$PATH" OBJECTS="$RUNNER_TEMP/provider-objects"
           PGPASSWORD=local createdb -h 127.0.0.1 -p 55439 -U postgres provider_demo
-          make provider-doctor migrate provider-demo
-          PGOPTIONS="-c default_transaction_read_only=on" make provider-verify
+          (cd services/api && .venv/bin/alembic upgrade 008)
+          make provider-doctor provider-demo
+          export PGOPTIONS="-c default_transaction_read_only=on"
+          make -s provider-verify > "$RUNNER_TEMP/provider-008.json"
+          unset PGOPTIONS
+          make migrate
+          PGOPTIONS="-c default_transaction_read_only=on" make -s provider-verify > "$RUNNER_TEMP/provider-009.json"
+          cmp "$RUNNER_TEMP/provider-008.json" "$RUNNER_TEMP/provider-009.json"
           make restore
       - name: Freeze and restore synthetic history
         run: |
