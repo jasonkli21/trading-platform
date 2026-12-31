@@ -3,9 +3,19 @@ name="trading-research"
 version="0.1.0"
 requires-python=">=3.12,<3.13"
 dependencies=[
- "fastapi>=0.115,<1", "uvicorn>=0.34", "pydantic>=2.10", "sqlalchemy>=2.0,<2.1",
- "psycopg[binary]>=3.2", "alembic>=1.14", "httpx>=0.28", "exchange-calendars>=4.9,<5",
- "google-cloud-storage>=3", "google-auth[requests]>=2.39", "pyjwt[crypto]>=2.10"
+ "fastapi>=0.115,<1",
+ "uvicorn>=0.34",
+ "pydantic>=2.10",
+ "sqlalchemy>=2.0,<2.1",
+ "psycopg[binary]>=3.2",
+ "alembic>=1.14",
+ "httpx>=0.28",
+ "exchange-calendars>=4.9,<5",
+ "google-cloud-storage>=3",
+ "google-auth[requests]>=2.39",
+ "pyjwt[crypto]>=2.10",
+ "websockets>=16,<17",
+ "pyarrow>=23,<26",
 ]
 [dependency-groups]
 dev=["pytest>=8","ruff","mypy","pytest-socket","types-requests"]

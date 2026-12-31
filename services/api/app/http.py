@@ -149,6 +149,15 @@ def create_app(s: Settings):
 
         return app
 
+    from .integrations.status import Status, doctor
+
+    @app.get("/v1/providers", response_model=list[Status])
+    def providers():
+        with engine.connect() as c:
+            db = DB(c)
+            db.run("set transaction isolation level repeatable read,read only")
+            return doctor(s, db)
+
     def tx(request: Request):
         with engine.begin() as c:
             db = DB(c)

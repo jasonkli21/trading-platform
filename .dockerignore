@@ -11,6 +11,8 @@
 !services/api/app/*.py
 !services/api/app/paper/*.py
 !services/api/app/review/*.py
+!services/api/app/stream/*.py
+!services/api/app/integrations/*.py
 !services/api/migrations/env.py
 !services/api/migrations/versions/*.py
 !services/api/alembic.ini

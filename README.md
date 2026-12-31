@@ -2,11 +2,41 @@
 
 A private research inbox and paper decision journal for one owner. Follow an amended filing, challenge it against peers and contrary accounts, then reconcile fictional activity with the paper paths.
 
-**Phase 3 is isolated practice only.** See the [independent review](docs/phase-3-review.md), [implementation handoff](docs/phase-3-status.md) and [M2 release hold](docs/phase-2-review.md). Migrate to 007 with a matched backup before restarting the API and workers. Preserve existing 005 review histories with their original code and lockfile. Start the hardened walkthrough in a fresh workspace. Connected and hosted servers omit the paper and review APIs. Real accounts, external inference, real broker sessions and strategy activation remain held.
+## Try the offline provider workflow
+
+**Phase 5 is for isolated local verification. External activation remains held.** No provider accounts, keys or broker login are needed. Use the complete working tree, Python 3.12 via uv, Node 24, pnpm 11.25.0 and Make. With native PostgreSQL 16 tools on PATH, run as a regular user from the repository root.
+
+```sh
+make setup
+make provider-doctor
+make provider-local
+```
+
+The doctor prints JSON without contacting a database or provider. Missing credentials are expected. The last command starts a new private PostgreSQL cluster on loopback, migrates to 008, runs the real clients against temporary local peers, compares the result with read-only replay and stops the cluster. Each run retains its own private bundle under `.private`. Dependency installation may require internet access. The walkthrough needs only loopback and incurs $0 in provider charges.
+
+Look for −10% → pending → +2% revenue, raw $100 → $51 and adjusted $50 → $51, one −2% alert followed by its withdrawal, one repaired interval, January values 3.1 and 2.9, and three file formats sharing one dataset digest. The simulated feed stops after verification. Real publication times and intervening market revisions remain unknown.
+
+For Settings and repeated inspections on the existing Compose stack, use a new database and private object root once. Leave keys, hosted flags and provider overrides unset.
+
+```sh
+docker compose up -d --wait db
+docker compose exec db createdb -U postgres provider_demo
+export MODE=demo DATABASE_URL=postgresql+psycopg://postgres:local@127.0.0.1:55439/provider_demo
+export OBJECTS="$PWD/.private/provider" RESTORE_SOURCE=provider_demo
+make migrate provider-demo
+make provider-verify
+make build api
+```
+
+Open [Settings](http://127.0.0.1:8000/#settings) and expand **Provider readiness**. Inspect the dated issue in Today and the dataset in Experiments. Rerun `make provider-demo` against the same completed workspace to verify it without new requests. `make provider-test` uses the separate disposable research_test database. See [operations](docs/operations.md#offline-provider-workflow) for file import, rights, failures and upgrade instructions and [the handoff](docs/phase-5-status.md) for verification limits.
+
+**Before upgrading** stop all writers and preserve a complete source, lockfile, database and private object backup. The new lockfile changes paper identity. Replay existing 007 paper and review histories with their matching build. Start new studies in separate workspaces.
+
+**Phase 3 is isolated practice only.** See the [independent review](docs/phase-3-review.md), [implementation handoff](docs/phase-3-status.md) and [M2 release hold](docs/phase-2-review.md). Migrate a copy to 008 with a matched backup before restarting the API and workers. Preserve existing 005 review histories with their original code and lockfile. Start the hardened walkthrough in a fresh workspace. Connected and hosted servers omit the paper and review APIs. Real accounts, external inference, real broker sessions and strategy activation remain held.
 
 ## Try a simulated alert
 
-**Phase 4 is approved for isolated fictional use only.** See the [independent review and holds](docs/phase-4-review.md). Use the complete working tree. Commit `e6ce286` alone lacks the stream package, migrations and browser implementation. The collector accepts fictional protocol messages only. The feature starts disabled. It uses the existing local stack, with $0 incremental provider cost and no credentials.
+**Phase 4 is approved for isolated fictional use only.** See the [independent review and holds](docs/phase-4-review.md). Use the complete source and the matching migrations. The final Docker runtime remains unverified locally. The collector accepts fictional protocol messages only. The feature starts disabled. It uses the existing local stack, with $0 incremental provider cost and no credentials.
 
 After `make setup`, use an empty, disposable PostgreSQL 16 database. With the Compose database already running, use the following commands from the repository root.
 

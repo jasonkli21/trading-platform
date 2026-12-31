@@ -13,7 +13,7 @@ def setup(tmp_path, monkeypatch):
         db = DB(c)
         db.check(s)
         db.run(
-            "truncate stream_control,stream_policy,stream_quota,review_visibility,sandbox_event,extraction_reservation,paper_visibility,draft,availability,entity,version,command,poll,incident,work,scheduled,delivery,inbox,throttle cascade"
+            "truncate provider_demo,provider_result,provider_attempt,provider_lease,provider_file,stream_control,stream_policy,stream_quota,review_visibility,sandbox_event,extraction_reservation,paper_visibility,draft,availability,entity,version,command,poll,incident,work,scheduled,delivery,inbox,throttle cascade"
         )
         db.run(
             "update workspace set review_time=null,paper_time=null,simulated=null,heartbeat=null,duplicates=0"

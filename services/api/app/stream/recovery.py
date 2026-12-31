@@ -91,7 +91,7 @@ def history(collector, symbol, at, fetch):
     raise Fault("page limit")
 
 
-def recover(collector, symbol, at, fetch, truth):
+def recover(collector, symbol, at, fetch, truth, *, adapter=None):
     """truth is the independently retained synthetic tape, never inferred from pages."""
 
     def mark(kind, reason, **extra):
@@ -108,7 +108,13 @@ def recover(collector, symbol, at, fetch, truth):
 
     boundary = mark("repairing", "checking IEX history")
     try:
-        rows, through = history(collector, symbol, at, fetch)
+        if adapter is None:
+            rows, through = history(collector, symbol, at, fetch)
+        else:
+            # Vendor pages reserve in the shared gateway. Never charge a fixture slot too.
+            check(bool(truth), "independent tape required")
+            rows, through = adapter.repair(collector, symbol, at)
+            check({r["start"]: r["close"] for r in rows} == truth, "reference mismatch")
     except (TimeoutError, ConnectionError, Fault) as exc:
         return mark(
             "quarantined",

@@ -52,12 +52,27 @@ jobs:
           make stream-demo STEP=capture
           make stream-demo STEP=correction
           make stream-verify investigation-verify verify restore
+      - name: Replay isolated provider protocols without credentials
+        env:
+          DATABASE_URL: postgresql+psycopg://postgres:local@127.0.0.1:55439/provider_demo
+          RESTORE_SOURCE: provider_demo
+        run: |
+          export PATH="/usr/lib/postgresql/16/bin:$PATH" OBJECTS="$RUNNER_TEMP/provider-objects"
+          PGPASSWORD=local createdb -h 127.0.0.1 -p 55439 -U postgres provider_demo
+          make provider-doctor migrate provider-demo
+          PGOPTIONS="-c default_transaction_read_only=on" make provider-verify
+          make restore
       - run: docker build -t research:check .
       - name: Check packaged review modules and web bundle offline
         run: |
           docker run --rm --network none research:check python -c '
           from app import http
           from app.stream import routes as stream_routes
+          from app.integrations.cli import selfcheck
+          from alembic.config import Config
+          from alembic.script import ScriptDirectory
+          assert ScriptDirectory.from_config(Config("alembic.ini")).get_current_head() == "008"
+          selfcheck()
           from app.review import jobs, routes
           assert (http.ROOT / "apps/web/dist/index.html").is_file()
           assert (http.ROOT / "services/api/migrations/versions/007_stream_policy_boundary.py").is_file()

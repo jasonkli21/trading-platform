@@ -89,13 +89,13 @@ STAGES = {
 }
 
 
-def seed(engine, s: Settings, stage="corrected"):
+def seed(engine, s: Settings, stage="corrected", *, events=None):
     if s.mode not in {"demo", "test"} or stage not in STAGES:
         raise ValueError("Demo only")
     storage = store(s)
     for name, (instant, items) in STAGES.items():
         at = stamp(instant)
-        prepared = prepare(storage, items)
+        prepared = prepare(storage, events[name] if events is not None else items)
         with engine.begin() as c:
             db = DB(c)
             db.lock()

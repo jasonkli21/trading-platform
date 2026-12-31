@@ -60,3 +60,15 @@ stream-demo stream-benchmark:
 	$(API)/python -m app.cli $@ $(STEP)
 stream-worker stream-verify:
 	$(API)/python -m app.cli $@
+
+.PHONY: provider-doctor provider-demo provider-verify provider-test provider-examples
+provider-doctor provider-examples provider-demo provider-verify:
+	@$(API)/python -m app.integrations.cli $(subst provider-,,$@)
+provider-test:
+	$(MAKE) MODE=test DATABASE_URL=$${TEST_DATABASE_URL:-postgresql+psycopg://postgres:local@127.0.0.1:55439/research_test} migrate provider-pytest
+provider-pytest:
+	$(API)/pytest -q tests/test_provider*.py
+
+.PHONY: provider-local provider-pytest
+provider-local:
+	bash infra/providers.sh

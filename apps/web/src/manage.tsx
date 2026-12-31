@@ -673,6 +673,7 @@ export function Settings() {
           <h2>Incidents</h2>
           <HistoryList key={String(data.heartbeat)} path="incidents" />
         </div>
+        <Providers />
       </div>
       <aside className="card pad">
         <h2>Source health</h2>
@@ -687,5 +688,67 @@ export function Settings() {
         <Coverage items={data.coverage} full />
       </aside>
     </div>
+  );
+}
+
+function Providers() {
+  const { data, error } = useRemote<S["Status"][]>("providers");
+  return (
+    <section className="card pad" aria-label="Provider readiness">
+      <h2>Provider readiness</h2>
+      <p>Local evidence only · 0 external calls · $0 spend</p>
+      <p>Live verification unavailable. Configuration reflects this process.</p>
+      {!data ? (
+        <Loading error={error} />
+      ) : (
+        data.map((item) => (
+          <details
+            key={item.operation}
+            style={{ overflowWrap: "anywhere", paddingBlock: "0.5rem" }}
+          >
+            <summary>
+              <strong>
+                {item.provider} · {item.operation}
+              </strong>{" "}
+              · {item.profile}
+              <br />
+              <small>
+                {item.blocker} ·{" "}
+                {item.reason ?? (item.success ? "local success" : "unchecked")}
+              </small>
+            </summary>
+            <p>
+              {item.scope} · {item.interval} · {item.basis} · {item.vintage}
+            </p>
+            <p>
+              {item.rights}.{" "}
+              {item.operation === "files"
+                ? "No credentials required."
+                : item.configured
+                  ? "Credentials present."
+                  : "Credentials absent."}
+            </p>
+            <p>Last success {date(item.success)}</p>
+            {item.operation !== "files" && (
+              <>
+                <p>
+                  Last attempt {date(item.attempt)} · {item.circuit} · retry{" "}
+                  {date(item.retry)}
+                </p>
+                <p>
+                  Account today (UTC) · {item.used ?? "—"} charged slots
+                  including {item.reserved ?? "—"} uncertain
+                </p>
+                <p>
+                  Cache {item.freshness}{" "}
+                  {item.age_seconds != null &&
+                    "· " + item.age_seconds + " s old"}
+                </p>
+              </>
+            )}
+          </details>
+        ))
+      )}
+    </section>
   );
 }

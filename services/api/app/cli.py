@@ -119,7 +119,7 @@ def main():
             db.lock()
             db.check(s)
             db.run(
-                "truncate stream_control,stream_policy,stream_quota,review_visibility,sandbox_event,extraction_reservation,paper_visibility,draft,availability,entity,version,command,poll,incident,work,scheduled,delivery,inbox,throttle cascade"
+                "truncate provider_demo,provider_result,provider_attempt,provider_lease,provider_file,stream_control,stream_policy,stream_quota,review_visibility,sandbox_event,extraction_reservation,paper_visibility,draft,availability,entity,version,command,poll,incident,work,scheduled,delivery,inbox,throttle cascade"
             )
             db.run(
                 "update workspace set review_time=null,paper_time=null,simulated=null,heartbeat=null,duplicates=0"
@@ -169,6 +169,22 @@ def main():
                 if db.one("select to_regclass('stream_control') present")["present"]:
                     streams = verify_stream(db)
                     print("Verified stream receipts", streams)
+                if (
+                    action == "verify"
+                    and db.one("select to_regclass('provider_demo') present")["present"]
+                ):
+                    retained = db.one("select proof from provider_demo")
+                    if retained:
+                        from .integrations.cli import audit
+                        from .integrations.policy import Denied
+
+                        try:
+                            proof, summary = audit(db, s)
+                        except Denied as exc:
+                            raise SystemExit(str(exc)) from None
+                        if proof != retained["proof"]:
+                            raise SystemExit("Provider proof mismatch")
+                        print("Verified provider attempts", summary["attempts"])
         if not reports and not papers and not streams:
             raise SystemExit("No matching reports")
         for r in reports:

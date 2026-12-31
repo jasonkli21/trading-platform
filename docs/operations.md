@@ -12,6 +12,68 @@ Stop the worker, API and watchdog, preserve a matching database and object backu
 
 Connected writes to versions, polls, evidence, theses and reports get markers in the same transaction. A subsequent transaction confirms committed rows against the database clock. Worker and watchdog sweeps recover pending markers. Historical queries use the prefix confirmed at cutoff, while freshness and market-session expectations use the actual cutoff. A crash or delayed confirmation may postpone a finding to the next report. Keep worker and database clocks synchronized and use the serialized application writers. Investigate old markers with `select count(*), min(written) from availability where confirmed is null`. Never backdate confirmation. Demo and test fixtures use their explicit clocks.
 
+## Offline provider workflow
+
+**Use schema 008 and a dedicated fictional workspace. All external dispatch remains held.** The [quick start](../README.md#try-the-offline-provider-workflow) uses the normal locked dependencies plus websockets and PyArrow. Use a private workstation with local PostgreSQL 16 and external networking disabled after installation. No provider credentials are read for requests. Local peers bind to 127.0.0.1 on ephemeral ports and use only fake credentials.
+
+- `make provider-doctor` emits a configuration-only JSON report. No SQL, file changes or probes. Settings → Provider readiness and `(cd services/api && .venv/bin/python -m app.integrations.cli doctor --workspace)` add read-only local SQL health. Presence refers to that process. An unchecked operation has no live evidence. Local success describes a prior check. Cache age is measured from receipt. A stream handshake does not imply continuing coverage.
+- `make provider-local` starts a fresh native cluster using a generated local password, creates provider_demo, migrates, compares the demo and verification JSON, then stops its server. Each private bundle contains the database, local password, objects, server log and both JSON files. Protect and archive the entire directory. A new run creates another bundle. For a persistent interactive session use the dedicated Compose commands in README.
+- With your own running PostgreSQL 16, set PGHOST=127.0.0.1, PGPORT, PGUSER and local authentication. Use the following commands once with an unused database name ending in provider_demo. Use a different private root for every workspace.
+
+```sh
+umask 077
+createdb lab_provider_demo
+export MODE=demo DATABASE_URL="postgresql+psycopg://$PGUSER@127.0.0.1:$PGPORT/lab_provider_demo"
+export OBJECTS="$PWD/.private/lab-provider" RESTORE_SOURCE=lab_provider_demo LOCAL_PORT="$PGPORT"
+make migrate provider-demo
+PGOPTIONS="-c default_transaction_read_only=on" make provider-verify
+make verify restore
+```
+
+The script builds an actual M1 daily report, captures the stream alert and withdrawal locally, repairs a disconnect and stops. It stores three FRED responses and one paper dataset. The February query shows the January value from a historical window. The later March response contains both windows. The recorded retrieval and confirmation clocks control what the application could have known. The current import is reconstructed. No date implies an intraday release. Replay compares stored digests, normalized examples, metadata, report dependencies and M4 journal effects. A repeated completed demo uses replay. A partially written demonstration is deliberately refused. Preserve the failed workspace for diagnosis and run another in a new database. Avoid mixing demos, workers or new imports into this sealed example. Reset-demo includes the new tables and destroys the evidence.
+
+### Policy and recovery
+
+Available overrides are PROVIDER_SEC, PROVIDER_TIINGO, PROVIDER_ALPACA, PROVIDER_FRED and PROVIDER_LOCAL. Each defaults to offline. Try `PROVIDER_ALPACA=disabled make provider-doctor`. Disabled blocks processing. The full demonstration requires all five offline. Strict-free (`strict-free`) and budgeted (`budgeted`) require separate evidence that only tests supply. No environment variable, owner action or credential authorizes outbound access. Live, worker retries and smoke share the M1 release hold. Keep the M1 identity, role and throttle requirements for a future approval. No new account or paid service is required.
+
+| Capability | Evidence and limits |
+|---|---|
+| SEC submissions and facts | Identification would use SEC_ID in User-Agent. Ten-digit CIK, fixed SEC archive links, up to two older pages and ten notices. A notice without matching facts leaves the comparison pending. |
+| Tiingo daily | TIINGO_TOKEN would use Authorization. Up to 366 days between endpoints or M1's 14-day overlap. Both sessions must be present together. Action fields do not establish a payment date. |
+| Alpaca stock bars and updated bars | APCA_API_KEY_ID and APCA_API_SECRET_KEY would use backend headers or the socket auth message. IEX raw only, ten symbols, 1Day sample or 1Min repair, 16 pages, no inferred empty minute. A changed tail, denial or missing minute blocks coverage. Wait for the retry and repeat the whole overlap. Final values cannot establish intervening revisions. |
+| FRED v1 | FRED_API_KEY would enter the query only at serialization. Keep HTTP debug tracing disabled. Original units, explicit observation and real-time bounds, 16 pages and at most 10,000 observations. A dot is unavailable. Frequency, unit labels and publication remain unknown. |
+| Files | Private owner CLI only. No keys, server-side path input, remote filesystem or automatic trial. |
+
+The shared ledger charges each synthetic connection, page and retry once within this database. The local ceilings are 30 per rolling minute and 300 per UTC day per synthetic provider, with lower simulated operation limits. SEC attempts are spaced by at least 500 ms. M4 fixture-only pages use their original separate account. An ambiguous attempt consumes capacity through reset. Never delete a reservation to retry. A read or stream lease lasts 90 seconds. A second identical read can retry after the active one finishes. A dead writer loses publication rights on expiry. The client bounds reads to three attempts with jitter. Long Retry-After values, including dates, defer subsequent work. Authentication failures pause for 60 seconds. Diagnose the identity and grants before another attempt. Three sequential transient failures block the operation for at least a minute, followed by a single probe.
+
+HTTP uses a four-second socket timeout, a 12-second read deadline, identity encoding and a 4 MiB page limit (32 MiB for SEC). The logical transfer limit is 32 MiB. Completed normalized results are limited to 4 MiB each and 512 per workspace. Default reuse is 60 seconds. A repair always requires a new overlap. Expiry blocks reuse while preserving the private audit history. No automatic legal purge, shared cross-database accounting or continuous live collector is provided. Archive before capacity is exhausted. Rights, territory, purpose, retention, effective dates, entitlements, account headroom, dedicated non-billable allocation or enforceable monetary ceiling, clock integrity, independent same-feed coverage and explicit owner approval remain prerequisites. After future release review, verify each operation independently with delivery disabled. Do not infer approval from a successful local run.
+
+### Daily file contract v1
+
+Use an unseeded local demo database migrated to 008 with a separate absolute OBJECTS root. Keep PAPER enabled. Generate equivalent valid files, invalid examples and a manifest. This example uses CSV. Repeat with daily.json and daily.parquet, previewing each file separately.
+
+```sh
+make provider-examples
+cd services/api
+.venv/bin/python -m app.integrations.cli import --manifest "$OBJECTS/examples/manifest.json" --file "$OBJECTS/examples/daily.csv"
+# Inspect coverage, revision, bytes_digest, dataset_digest and preview. Copy the returned preview into TOKEN.
+.venv/bin/python -m app.integrations.cli import --manifest "$OBJECTS/examples/manifest.json" --file "$OBJECTS/examples/daily.csv" --confirm "$TOKEN"
+```
+
+The manifest is UTF-8 JSON, up to 128 KiB. Example schema by value follows.
+
+```json
+{"version":1,"stream":"LocalDaily","revision":1,"source":"Fictional tape","universe":["LAB0","FABX","LAB1"],"currency":"USD","vintage":"synthetic","basis":"raw-actions","lag_minutes":90,"actions":[]}
+```
+
+Use the [paper history rules](#json-inputs) for instruments, lag and explicit actions. Action amounts are decimal strings. This reader supports raw-actions only. Supply exactly one row per instrument per XNYS session. Use UTF-8 CSV with header, JSON array of objects, or flat Parquet string columns. Fields are day (YYYY-MM-DD), asset (exact stable ID), open and close (positive plain decimal text, up to eight fractional digits), and optional known (blank or common offset timestamp at or after close). Example row is `2026-08-03,LAB0,100,103,`. Row order is immaterial. No level, flow, extra columns, missing sessions or duplicate instruments. At most 12,600 rows and 4 MiB per file. Parquet additionally limits footer to 128 KiB, 64 groups, batches of 16, 4 MiB declared uncompressed and 4 MiB decoded. Use trusted local exports. These checks do not sandbox native codecs.
+
+Confirmation rereads both inputs and checks the preview digest against the current stream head. Repeat the exact confirmation safely. Correct prices using the next full revision. Preview again after a change. The three generated sources converge on one revision in Experiments. A failed concurrent confirmation can leave an unreferenced private object. Follow the existing offline quarantine procedure. Preserve the original source bytes separately for audit.
+
+### 007 compatibility
+
+Stop writers. Save the exact tree including untracked runtime files, uv.lock, a PostgreSQL custom dump and private objects together. Restore to a fresh local database and check it with the original engine under PGOPTIONS read-only before upgrading a second copy. Use `make migrate` on the second copy. Compare reports, trials, decisions, review histories, stream receipts and private bytes. Replay the stream with `make stream-verify`. Keep old paper and review runs on the matching engine. The new dependency and review hashes intentionally block replay. Do not combine engine generations, relabel inputs or downgrade in place. Restore the original bundle into another empty workspace for rollback. Preserve the new build separately.
+
 ## Local paper research
 
 Revision 004 adds an independent paper clock, visibility records, immutable input and review histories, trial stages, runs and result references. Keep the matching code, lockfile, database and object directory together. Upgrade with writers stopped. The existing M1 clock, visibility markers, report inputs and renderers retain their original meaning. Do not use reset-demo for an upgrade.
@@ -177,7 +239,7 @@ make smoke SOURCE=etf
 make worker
 ```
 
-The smoke commands are opt-in. They reserve throttle slots, make read-only requests and validate normalized results without persisting a watchlist, provider payload or report. The SEC check needs an identifying `SEC_ID` containing an organization and a real contact email separated by a space. The daily check needs an authorized `TIINGO_TOKEN`. The connected worker requires both. A local owner process can start without those secrets. Source diagnostics then depend on a running worker. Local notifications always use capture.
+The Phase 5 binary refuses these commands. The intended future smoke commands are opt-in. They reserve throttle slots, make read-only requests and validate normalized results without persisting a watchlist, provider payload or report. The SEC check needs an identifying `SEC_ID` containing an organization and a real contact email separated by a space. The daily check needs an authorized `TIINGO_TOKEN`. The connected worker requires both. A local owner process can start without those secrets. Source diagnostics then depend on a running worker. Local notifications always use capture.
 
 Start at Today and create a question. For the SEC pilot use Apple Inc., CIK 320193, and a fund such as SPY if entitled. The owner supplies the name and CIK mapping. Confirm the identifier in the source record. Add at most ten peers and ten fund symbols per list. Shared lists affect all attached questions. The fastest active cadence wins per source. A standalone list starts polling when attached to an active question.
 
@@ -221,7 +283,7 @@ The [container](../Dockerfile) serves the built client and API from one origin. 
 
 ## Local immediate alerts
 
-**Engineering exception for fictional practice only.** Migration 006 adds an isolated stream journal. **Upgrade through 007** for the policy visibility boundary and use the [reviewed working tree](phase-4-review.md). No collector starts at API startup. No provider secrets, hosted flags, internet, mail, push, broker, inference or extra service are needed. Use a private machine and loopback Postgres. Keep external egress disabled and leave `HOSTED`, `K_SERVICE`, `ROLE`, mail and provider settings unset. No flag or account entitlement enables a live stream. Use `MODE=demo` and a separate, empty database ending in `_demo` with an absolute private `OBJECTS` directory. The CLI refuses stream scenarios in test and connected mode. The backend tests alone create isolated test fixtures.
+**Engineering exception for fictional practice only.** Migration 006 adds an isolated stream journal. **Use 008 for the current build** for the policy visibility boundary and use the [reviewed working tree](phase-4-review.md). No collector starts at API startup. No provider secrets, hosted flags, internet, mail, push, broker, inference or extra service are needed. Use a private machine and loopback Postgres. Keep external egress disabled and leave `HOSTED`, `K_SERVICE`, `ROLE`, mail and provider settings unset. No flag or account entitlement enables a live stream. Use `MODE=demo` and a separate, empty database ending in `_demo` with an absolute private `OBJECTS` directory. The CLI refuses stream scenarios in test and connected mode. The backend tests alone create isolated test fixtures.
 
 ### Install or upgrade
 

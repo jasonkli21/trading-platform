@@ -584,6 +584,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Providers */
+        get: operations["providers_v1_providers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/questions": {
         parameters: {
             query?: never;
@@ -2393,6 +2410,53 @@ export interface components {
             /** Rev */
             rev: number;
         };
+        /** Status */
+        Status: {
+            /** Age Seconds */
+            age_seconds?: number | null;
+            /** Attempt */
+            attempt?: string | null;
+            /** Basis */
+            basis: string;
+            /** Blocker */
+            blocker: string;
+            /**
+             * Circuit
+             * @default unknown
+             */
+            circuit: string;
+            /** Configured */
+            configured: boolean;
+            /**
+             * Freshness
+             * @default unknown
+             */
+            freshness: string;
+            /** Interval */
+            interval: string;
+            /** Operation */
+            operation: string;
+            /** Profile */
+            profile: string;
+            /** Provider */
+            provider: string;
+            /** Reason */
+            reason?: string | null;
+            /** Reserved */
+            reserved?: number | null;
+            /** Retry */
+            retry?: string | null;
+            /** Rights */
+            rights: string;
+            /** Scope */
+            scope: string;
+            /** Success */
+            success?: string | null;
+            /** Used */
+            used?: number | null;
+            /** Vintage */
+            vintage: string;
+        };
         /** StreamHealth */
         StreamHealth: {
             /** Accepted */
@@ -3846,6 +3910,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    providers_v1_providers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Status"][];
                 };
             };
         };

@@ -83,6 +83,10 @@ def subscriptions(symbols):
 
 def handshake(symbols, exchange):
     subscriptions(symbols)
+    protocol(symbols, exchange)
+
+
+def protocol(symbols, exchange):
     for request, answer in [
         ({"path": "/v2/iex"}, [dict(T="success", msg="connected")]),
         (

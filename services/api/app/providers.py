@@ -158,52 +158,9 @@ def bars(symbol, data, end):
     return result
 
 
-class Live:
-    def __init__(self, engine, s: Settings):
-        if s.mode != "connected" or s.role not in ("worker", "poll"):
-            raise RuntimeError("Live access disabled")
-        self.engine = engine
-        self.env = s.env
-
-    def reserve(self, provider):
-        # Reserve aggregate slots across replicas. Never sleep inside a transaction.
-        with self.engine.begin() as c:
-            delay = DB(c).one(
-                """insert into throttle values(:provider,clock_timestamp())
-              on conflict(name) do update set slot=greatest(clock_timestamp(),throttle.slot+interval '500 milliseconds')
-              returning extract(epoch from slot-clock_timestamp()) as seconds""",
-                provider=provider,
-            )["seconds"]
-        if delay > 5:
-            raise Fault("Throttle busy")
-        sleep(max(float(delay), 0))
-
+class Market:
     def get(self, path, sec=True):
-        self.reserve("SEC" if sec else "Tiingo")
-        host = "https://data.sec.gov" if sec else "https://api.tiingo.com"
-        headers = (
-            {"User-Agent": self.env["SEC_ID"]}
-            if sec
-            else {"Authorization": "Token " + self.env["TIINGO_TOKEN"]}
-        )
-        start = monotonic()
-        with httpx.stream(
-            "GET", host + path, headers=headers, follow_redirects=False, timeout=8, trust_env=False
-        ) as response:
-            if response.status_code in (401, 403):
-                raise Fault("Access denied · check identity or entitlement")
-            if response.status_code == 429:
-                raise Fault("Rate limited")
-            if response.status_code == 404:
-                raise Fault("Unknown issuer or symbol")
-            if response.status_code != 200:
-                raise Fault("Provider unavailable")
-            buf = bytearray()
-            for block in response.iter_bytes(65536):
-                buf.extend(block)
-                if len(buf) > 32 * 1024 * 1024 or monotonic() - start > 18:
-                    raise Fault("Provider response exceeded limit")
-            return json.loads(buf, parse_float=Decimal)
+        raise NotImplementedError
 
     def fetch(self, kind, src, at, payload):
         provider, key = src.split(":")
@@ -230,6 +187,8 @@ class Live:
                     raise Fault("Invalid history locator")
                 history = self.get("/submissions/" + name)
                 result += submissions(key, {"cik": key, "filings": {"recent": history}})
+            if any(a != b for a in result for b in result if a["accession"] == b["accession"]):
+                raise Fault("Conflicting accession")
             unique = {n["accession"]: n for n in result}
             return sorted(unique.values(), key=lambda n: n["published"], reverse=True)[:10]
         if provider == "etf" and re.fullmatch("[A-Z][A-Z0-9.-]{0,9}", key):
@@ -238,3 +197,58 @@ class Live:
             data = self.get(f"/tiingo/daily/{key}/prices?startDate={start}&endDate={end}", False)
             return bars(key, data, end)
         raise Fault("Unsupported source")
+
+
+def release():
+    # There is no approved connected allocation. This also fences smoke and queue retries.
+    raise Fault("External provider release held")
+
+
+class Live(Market):
+    def __init__(self, engine, s: Settings):
+        if s.mode != "connected" or s.role not in ("worker", "poll"):
+            raise RuntimeError("Live access disabled")
+        self.engine = engine
+        self.env = s.env
+
+    def reserve(self, provider):
+        # Reserve aggregate slots across replicas. Never sleep inside a transaction.
+        with self.engine.begin() as c:
+            delay = DB(c).one(
+                """insert into throttle values(:provider,clock_timestamp())
+              on conflict(name) do update set slot=greatest(clock_timestamp(),throttle.slot+interval '500 milliseconds')
+              returning extract(epoch from slot-clock_timestamp()) as seconds""",
+                provider=provider,
+            )["seconds"]
+        if delay > 5:
+            raise Fault("Throttle busy")
+        sleep(max(float(delay), 0))
+
+    def get(self, path, sec=True):
+        release()
+        self.reserve("SEC" if sec else "Tiingo")
+        host = "https://data.sec.gov" if sec else "https://api.tiingo.com"
+        headers = (
+            {"User-Agent": self.env["SEC_ID"]}
+            if sec
+            else {"Authorization": "Token " + self.env["TIINGO_TOKEN"]}
+        )
+        start = monotonic()
+        release()
+        with httpx.stream(
+            "GET", host + path, headers=headers, follow_redirects=False, timeout=8, trust_env=False
+        ) as response:
+            if response.status_code in (401, 403):
+                raise Fault("Access denied · check identity or entitlement")
+            if response.status_code == 429:
+                raise Fault("Rate limited")
+            if response.status_code == 404:
+                raise Fault("Unknown issuer or symbol")
+            if response.status_code != 200:
+                raise Fault("Provider unavailable")
+            buf = bytearray()
+            for block in response.iter_bytes(65536):
+                buf.extend(block)
+                if len(buf) > 32 * 1024 * 1024 or monotonic() - start > 18:
+                    raise Fault("Provider response exceeded limit")
+            return json.loads(buf, parse_float=Decimal)

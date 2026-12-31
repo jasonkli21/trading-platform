@@ -83,6 +83,7 @@ def test_sec_and_tiingo_http(setup, monkeypatch):
             yield httpx.Response(200, json=company if "companyfacts" in url else sub)
 
     monkeypatch.setattr(httpx, "stream", stream)
+    monkeypatch.setattr("app.providers.release", lambda: None)  # captured transport only
     monkeypatch.setattr("app.providers.sleep", lambda _: None)
     adapter = Live(
         e,
