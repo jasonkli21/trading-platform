@@ -3,6 +3,7 @@
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from urllib.parse import parse_qs, urlsplit
+from uuid import uuid4
 
 from ..core import encode
 
@@ -17,6 +18,7 @@ class Peer:
     )
 
     def __init__(self, respond):
+        self.identity = str(uuid4())
         self.calls: list[str] = []
 
         class Handler(BaseHTTPRequestHandler):

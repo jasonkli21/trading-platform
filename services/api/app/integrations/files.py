@@ -161,17 +161,21 @@ def normalize(manifest, raw, fmt):
                 )
             )
         need(
+            bars
+            and bars[0]["day"] == m.pop("start", None)
+            and bars[-1]["day"] == m.pop("end", None),
+            "Coverage differs from declared start or end",
+        )
+        need(
             m["vintage"] != "observed" or len(bars) == 1,
             "Observed baseline must be a single session",
         )
         return History.model_validate(dict(m, bars=bars))
     except Denied as exc:
         raise Denied(f"Row {index} · {exc}") from None
-    except ValidationError as exc:
+    except ValidationError:
         raise Denied(
-            "History rejected · check sessions, actions, lag and knowledge times ("
-            + str(next(iter(exc.errors()[0]["loc"]), "history"))
-            + ")"
+            "History rejected · check sessions, actions, lag and knowledge times"
         ) from None
     except Exception:
         raise Denied(f"Malformed input near row {index}") from None
@@ -268,6 +272,8 @@ def examples(bad=False, revision=1):
         vintage="synthetic",
         basis="raw-actions",
         lag_minutes=90,
+        start="2026-08-03",
+        end="2026-08-05",
         actions=[],
     )
     rows = [

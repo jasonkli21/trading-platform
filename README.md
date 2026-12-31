@@ -28,7 +28,7 @@ make provider-verify
 make build api
 ```
 
-Open [Settings](http://127.0.0.1:8000/#settings) and expand **Provider readiness**. Inspect the dated issue in Today and the dataset in Experiments. Rerun `make provider-demo` against the same completed workspace to verify it without new requests. `make provider-test` uses the separate disposable research_test database. See [operations](docs/operations.md#offline-provider-workflow) for file import, rights, failures and upgrade instructions and [the handoff](docs/phase-5-status.md) for verification limits.
+Open [Settings](http://127.0.0.1:8000/#settings) and expand **Provider readiness**. Inspect the dated issue in Today and the dataset in Experiments. Rerun `make provider-demo` against the same completed workspace to verify it without new requests. `make provider-test` uses the separate disposable research_test database. See [operations](docs/operations.md#offline-provider-workflow) for file import, rights, failures and upgrade instructions and the [independent Phase 5 review](docs/phase-5-review.md) for fixes, verification limits and release holds.
 
 **Before upgrading** stop all writers and preserve a complete source, lockfile, database and private object backup. The new lockfile changes paper identity. Replay existing 007 paper and review histories with their matching build. Start new studies in separate workspaces.
 

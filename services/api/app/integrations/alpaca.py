@@ -10,10 +10,10 @@ from typing import Literal
 
 from websockets.sync.client import connect
 
-from ..core import EAST, encode, iso, market, session_open
+from ..core import EAST, encode, iso, market, session_open, utc
 from ..paper.inputs import sessions
 from ..stream import wire
-from ..stream.journal import transaction
+from ..stream.journal import control, disconnect, transaction
 from .gateway import Gateway
 from .peer import Peer
 from .policy import Denied, need
@@ -179,6 +179,7 @@ class Subscription:
 
     @contextmanager
     def open(self, symbols, collector=None, at=None, initial=None):
+        symbols = list(symbols)
         symbols_ok(symbols)
         g = self.g
         with g.lease(g.account + "/iex", WS) as read:
@@ -191,8 +192,7 @@ class Subscription:
                     need(type(port) is int and 0 < port < 65536, "Invalid peer")
                     address = f"ws://127.0.0.1:{port}" + WS
                 started = time.monotonic()
-                with read.fenced(WS):
-                    pass
+                read.claim(ident, WS, dict(symbols=sorted(symbols)))
                 sock = connect(
                     address,
                     proxy=None,
@@ -220,7 +220,10 @@ class Subscription:
                     try:
                         if "action" in request:
                             sock.send(encode(request))
-                        return sock.recv(timeout=3, decode=False)
+                        raw = sock.recv(timeout=3, decode=False)
+                        with read.fenced(WS):
+                            pass
+                        return raw
                     except Exception:
                         raise ConnectionError("Handshake failed") from None
 
@@ -239,12 +242,15 @@ class Subscription:
                     60 if "auth" in reason else 1,
                 )
                 raise Denied(reason) from None
+            generation = collector.token if collector else None
             try:
                 read.finish(ident, "success")
 
                 def receive(now):
                     try:
                         raw = sock.recv(timeout=4, decode=False)
+                        if callable(now):
+                            now = now()
                         with read.fenced(WS):
                             pass
                         if collector:
@@ -268,6 +274,17 @@ class Subscription:
                 yield receive
             finally:
                 sock.close()
+                if collector:
+                    # An early exit must not leave the journal advertising a
+                    # closed connection or disconnect a replacement generation.
+                    with transaction(collector.engine, collector.s) as db:
+                        state = control(db)
+                        if (
+                            state
+                            and state["connected"]
+                            and generation == (state["run"], state["generation"])
+                        ):
+                            disconnect(db, state, "disconnected", state["clock"], utc())
 
     def consume(self, symbols, now, accept, limit=128):
         """Bounded standalone subscription. A gap always requires a separate audit."""
@@ -278,7 +295,7 @@ class Subscription:
             try:
                 with self.open(symbols) as receive:
                     for _ in range(limit):
-                        accept(receive(now()), attempt)
+                        accept(receive(now), attempt)
                     return
             except Denied as exc:
                 if str(exc) not in ("Disconnected", "Connection failed") or attempt == 2:

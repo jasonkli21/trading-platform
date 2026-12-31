@@ -18,7 +18,7 @@ from ..stream.wire import unique
 from .peer import Peer
 from .policy import REGISTRY, Denied, admit, guard, local_proof, need
 
-SCHEMA = 1
+SCHEMA = 2
 LIMIT = 4 * 1024 * 1024
 
 
@@ -59,6 +59,7 @@ class Gateway:
             self.policy == digest(vars(self.p))
             and self.op == self.p.operation
             and self.cap == REGISTRY[self.op]
+            and self.account == "synthetic/" + self.cap.provider
             and self.peer is self.bound_peer,
             "Policy changed",
         )
@@ -105,6 +106,7 @@ class Gateway:
                 SCHEMA,
                 CALENDAR,
                 self.account,
+                self.peer.identity if self.peer else None,
                 self.op,
                 self.cap.scope,
                 self.cap.interval,
@@ -190,6 +192,14 @@ class Read:
                 "Lease lost",
             )
             yield db, now
+            need(
+                db.one(
+                    "select 1 from provider_lease where key=:k and token=:t and expires>clock_timestamp()",
+                    k=self.key,
+                    t=self.token,
+                ),
+                "Lease lost",
+            )
 
     def reserve(self, path, query):
         # Recheck under the same lock after waiting outside the transaction.
@@ -241,9 +251,11 @@ class Read:
                 )
                 last = prior[0]
                 if (
-                    last["outcome"] == "uncertain"
+                    last["outcome"] in ("uncertain", "dispatching")
                     and len(prior) == 3
-                    and all(x["outcome"] in ("temporary", "uncertain") for x in prior)
+                    and all(
+                        x["outcome"] in ("temporary", "uncertain", "dispatching") for x in prior
+                    )
                 ):
                     need(last["at"] + timedelta(seconds=60) <= now, "Probe active")
             return db.one(
@@ -268,7 +280,7 @@ class Read:
             if (
                 outcome == "temporary"
                 and len(previous) == 2
-                and all(r["outcome"] in ("temporary", "uncertain") for r in previous)
+                and all(r["outcome"] in ("temporary", "uncertain", "dispatching") for r in previous)
             ):
                 delay = max(60, delay)
             db.run(
@@ -313,18 +325,30 @@ class Read:
                 return result
         raise Denied("Provider unavailable")
 
-    def _http(self, ident, path, query):
-        g = self.g
+    def claim(self, ident, path, query):
+        # Consume once, before any network I/O. A crash still costs a slot.
         with self.fenced(path) as (db, now):
             need(
+                not db.one(
+                    "select 1 from provider_attempt where operation=:o and retry>:n limit 1",
+                    o=self.g.op,
+                    n=now,
+                ),
+                "Cooldown",
+            )
+            need(
                 db.one(
-                    """select id from provider_attempt where id=:i and logical=:t and request=:r and outcome='uncertain'""",
+                    """update provider_attempt set outcome='dispatching' where id=:i and logical=:t and request=:r and outcome='uncertain' returning id""",
                     i=ident,
                     t=self.token,
                     r=digest([self.key, path, query]),
                 ),
                 "Unreserved request",
             )
+
+    def _http(self, ident, path, query):
+        g = self.g
+        self.claim(ident, path, query)
         # No ambient proxies, redirects, automatic decompression, or HTTP request logs.
         if g.bound_peer is not None:
             port = g.bound_peer.http.server_port
@@ -361,8 +385,17 @@ class Read:
 
             timer = Timer(max(0, 12 - (time.monotonic() - start)), expire)
             timer.start()
-            g.check(path)
-            conn.request("GET", path + ("?" + urlencode(query) if query else ""), headers=headers)
+            target = path + ("?" + urlencode(query) if query else "")
+            with self.fenced(path) as (db, now):
+                need(
+                    not db.one(
+                        "select 1 from provider_attempt where operation=:o and retry>:n limit 1",
+                        o=g.op,
+                        n=now,
+                    ),
+                    "Cooldown",
+                )
+            conn.request("GET", target, headers=headers)
             response = conn.getresponse()
             if response.status in (401, 403):
                 raise Denied("Access denied")

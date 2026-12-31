@@ -696,8 +696,11 @@ function Providers() {
   return (
     <section className="card pad" aria-label="Provider readiness">
       <h2>Provider readiness</h2>
-      <p>Local evidence only · 0 external calls · $0 spend</p>
-      <p>Live verification unavailable. Configuration reflects this process.</p>
+      <p>Local simulation only · External access blocked</p>
+      <p>
+        Live verification unavailable. Configuration reflects this process. A
+        successful stream handshake does not establish ongoing coverage.
+      </p>
       {!data ? (
         <Loading error={error} />
       ) : (
@@ -714,7 +717,12 @@ function Providers() {
               <br />
               <small>
                 {item.blocker} ·{" "}
-                {item.reason ?? (item.success ? "local success" : "unchecked")}
+                {item.reason ??
+                  (item.success
+                    ? item.operation === "stream"
+                      ? "prior handshake"
+                      : "prior local success"
+                    : "unchecked")}
               </small>
             </summary>
             <p>

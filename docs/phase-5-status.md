@@ -1,5 +1,7 @@
 # Phase 5 engineering record
 
+This is the implementation handoff before independent review. See the [independent review](phase-5-review.md) for current verdicts and the [file contract](operations.md#daily-file-contract-v1) for required coverage dates.
+
 Base 3c8a73344cec1ed13b826858474bd3f6f13944c4. Only the handoff and plan were untracked at entry. No staged work, applicable AGENTS.md, commit or push. The handoff tree has 17 tracked modifications and 26 untracked files including the two original inputs. Activation held throughout.
 
 ## P5-00 · source passed locally, image unverified

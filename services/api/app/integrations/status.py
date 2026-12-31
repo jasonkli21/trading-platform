@@ -39,7 +39,7 @@ def doctor(s: Settings, db: DB | None = None):
                 continue
             row.update(
                 db.one(
-                    """select count(*) used,count(*) filter(where outcome='uncertain') reserved
+                    """select count(*) used,count(*) filter(where outcome in ('uncertain','dispatching')) reserved
               from provider_attempt where account=:a and at>=date_trunc('day',now(),'UTC')""",
                     a="synthetic/" + row["provider"],
                 )
@@ -53,7 +53,7 @@ def doctor(s: Settings, db: DB | None = None):
             )
             row.update(
                 db.one(
-                    """select case when outcome='success' then null when outcome in ('authentication','temporary','invalid','uncertain') then outcome else 'unknown' end reason,retry,
+                    """select case when outcome='dispatching' then 'uncertain' when outcome='success' then null when outcome in ('authentication','temporary','invalid','uncertain') then outcome else 'unknown' end reason,retry,
               case when retry>now() then 'cooldown' else 'ready locally' end circuit
               from provider_attempt where operation=:op order by id desc limit 1""",
                     op=op,
@@ -67,6 +67,12 @@ def doctor(s: Settings, db: DB | None = None):
                     op=op,
                 )
             )
+            active = db.one(
+                "select max(retry) until from provider_attempt where operation=:op and retry>now()",
+                op=op,
+            )
+            if active["until"]:
+                row.update(circuit="cooldown", retry=active["until"])
             if row["profile"] != "offline":
                 row.update(circuit="blocked", freshness="unavailable")
             elif row.get("reason"):

@@ -42,7 +42,12 @@ def observations(g: Gateway, series, start, end, first, last, limit=500):
             count = page["count"]
             need(type(count) is int and 0 <= count <= 10000 and total in (None, count))
             need(
-                page["offset"] == len(rows)
+                page.get("series_id", series) == series
+                and page.get("sort_order", "asc") == "asc"
+                and type(page["offset"]) is int
+                and type(page["limit"]) is int
+                and type(page["output_type"]) is int
+                and page["offset"] == len(rows)
                 and page["limit"] == limit
                 and all(
                     page[k] == q[k]
@@ -102,6 +107,20 @@ def observations(g: Gateway, series, start, end, first, last, limit=500):
 def inspect(runs, asof: datetime, vintage: date):
     """One complete response per run. Never union incompatible windows."""
     need(asof.tzinfo and runs, "Missing knowledge boundary")
+    need(
+        len(
+            {
+                (
+                    r["body"]["series"],
+                    r["body"]["request"]["observation_start"],
+                    r["body"]["request"]["observation_end"],
+                )
+                for r in runs
+            }
+        )
+        == 1,
+        "Select one series and observation range",
+    )
     eligible = [
         r
         for r in runs

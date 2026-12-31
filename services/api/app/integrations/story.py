@@ -77,6 +77,11 @@ class Issuer:
         rows = [quarter(2025, 100), quarter(2026, 90)]
         if self.ready:
             rows.append(quarter(2026, 102, True))
+        rows.extend(
+            dict(quarter(2025, 100), accn=r["accn"], form=r["form"], fy=2026)
+            for r in list(rows)
+            if r["fy"] == 2026
+        )
         return 200, dict(cik=CIK, facts={"us-gaap": {CONCEPT: {"units": {"USD": rows}}}}), {}
 
 

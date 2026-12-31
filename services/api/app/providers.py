@@ -9,7 +9,7 @@ from typing import Protocol
 
 import httpx
 
-from .core import DB, Row, Settings, expected, iso, market
+from .core import DB, Row, Settings, expected, iso, market, previous_session
 from .research import CONCEPT
 
 
@@ -25,6 +25,12 @@ def submissions(cik, data):
     if int(data["cik"]) != int(cik):
         raise Fault("Issuer mismatch")
     recent = data["filings"]["recent"]
+    forms = recent["form"]
+    if not isinstance(forms, list) or any(
+        not isinstance(recent[k], list) or len(recent[k]) != len(forms)
+        for k in ("accessionNumber", "primaryDocument", "reportDate", "acceptanceDateTime")
+    ):
+        raise Fault("Incomplete submissions index")
     notices = []
     for i, form in enumerate(recent["form"]):
         if form not in ("10-Q", "10-Q/A"):
@@ -49,7 +55,7 @@ def submissions(cik, data):
                 published=iso(published),
             )
         )
-    return sorted(notices, key=lambda n: n["published"], reverse=True)[:10]
+    return sorted(notices, key=lambda n: n["published"], reverse=True)
 
 
 def facts(cik, data, notices):
@@ -127,6 +133,13 @@ def bars(symbol, data, end):
     result = []
     days = set()
     for row in data:
+        if (
+            not re.fullmatch(
+                r"[0-9]{4}-[0-9]{2}-[0-9]{2}(?:T00:00:00(?:\.0+)?(?:Z|\+00:00))?", row["date"]
+            )
+            or row.get("ticker", symbol) != symbol
+        ):
+            raise Fault("Invalid daily identity")
         d = date.fromisoformat(row["date"][:10])
         if d > end:
             continue
@@ -135,7 +148,10 @@ def bars(symbol, data, end):
         days.add(d)
         values = {k: Decimal(str(row[k])) for k in FIELDS}
         if any(
-            not v.is_finite() or v < 0 or (v == 0 and k not in ("volume", "adjVolume", "divCash"))
+            not v.is_finite()
+            or abs(v.adjusted()) > 30
+            or v < 0
+            or (v == 0 and k not in ("volume", "adjVolume", "divCash"))
             for k, v in values.items()
         ):
             raise Fault("Invalid daily value")
@@ -145,6 +161,14 @@ def bars(symbol, data, end):
         ):
             if not all(values[low] <= values[k] <= values[high] for k in (opening, close)):
                 raise Fault("Inconsistent daily range")
+        # Adjusted OHLC must share one price factor, allowing for rounded quotes.
+        factor = values["adjClose"] / values["close"]
+        for field in ("open", "high", "low"):
+            target = values[field] * factor
+            if abs(values["adj" + field.title()] - target) > max(
+                Decimal("0.0001"), target * Decimal("0.0001")
+            ):
+                raise Fault("Mixed daily adjustment basis")
         result.append(
             dict(
                 kind="bar",
@@ -155,6 +179,25 @@ def bars(symbol, data, end):
                 **{k: str(v) for k, v in values.items()},
             )
         )
+    # On consecutive sessions without a cash distribution the change in
+    # price factors must agree with the declared split, including 1:1.
+    ordered = sorted(result, key=lambda r: r["period"])
+    for prior, current in zip(ordered, ordered[1:], strict=False):
+        if (
+            Decimal(current["divCash"])
+            or str(previous_session(date.fromisoformat(current["period"]))) != prior["period"]
+        ):
+            continue
+        target = (
+            Decimal(prior["adjClose"])
+            * Decimal(current["splitFactor"])
+            * Decimal(current["close"])
+            / Decimal(prior["close"])
+        )
+        if abs(Decimal(current["adjClose"]) - target) > max(
+            Decimal("0.0001"), target * Decimal("0.0001")
+        ):
+            raise Fault("Inconsistent split adjustment")
     return result
 
 
@@ -187,15 +230,19 @@ class Market:
                     raise Fault("Invalid history locator")
                 history = self.get("/submissions/" + name)
                 result += submissions(key, {"cik": key, "filings": {"recent": history}})
-            if any(a != b for a in result for b in result if a["accession"] == b["accession"]):
-                raise Fault("Conflicting accession")
-            unique = {n["accession"]: n for n in result}
+            unique: dict = {}
+            for notice in result:
+                if unique.setdefault(notice["accession"], notice) != notice:
+                    raise Fault("Conflicting accession")
             return sorted(unique.values(), key=lambda n: n["published"], reverse=True)[:10]
         if provider == "etf" and re.fullmatch("[A-Z][A-Z0-9.-]{0,9}", key):
             end = expected(at)
             start = end - timedelta(days=14)
             data = self.get(f"/tiingo/daily/{key}/prices?startDate={start}&endDate={end}", False)
-            return bars(key, data, end)
+            rows = bars(key, data, end)
+            if len(rows) != len(data) or any(r["period"] < str(start) for r in rows):
+                raise Fault("Daily coverage outside request")
+            return rows
         raise Fault("Unsupported source")
 
 

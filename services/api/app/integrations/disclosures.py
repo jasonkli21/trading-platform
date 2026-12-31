@@ -63,6 +63,20 @@ class Disclosures:
 
         def load(read):
             rows = Pages(read).fetch(kind, src, at, payload)
+            if op == "facts":
+                for row in rows:
+                    # A separate filing cannot tell us whether the issuer restated
+                    # its comparative. Require it when assembling a YoY pair.
+                    if any(
+                        357
+                        <= (
+                            date.fromisoformat(row["period"]) - date.fromisoformat(other["period"])
+                        ).days
+                        <= 373
+                        for other in payload["notices"]
+                    ):
+                        if "comparative_value" not in row:
+                            row.setdefault("error", "Missing prior-year comparative")
             if op == "submissions":
                 need(
                     all(datetime.fromisoformat(n["published"]) <= at for n in rows), "Future filing"
@@ -91,6 +105,8 @@ class Disclosures:
 
 def comparison(rows, end):
     pair = {r["period"]: r for r in rows}
+    if len(pair) != len(rows) or len({(r["source"], r["currency"], r["series"]) for r in rows}) > 1:
+        return dict(gap="Conflicting daily evidence")
     a, b = pair.get(str(previous_session(end))), pair.get(str(end))
     if not a or not b:
         return dict(gap="Missing expected session")
