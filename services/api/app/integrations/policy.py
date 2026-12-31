@@ -220,6 +220,12 @@ def guard(s: Settings, p, origin, path, *, loopback=False):
         and os.getenv("ROLE", "api") in ("api", s.role)
         and (
             s.role == "provider-demo"
+            or (
+                s.role == "history-demo"
+                and history_scope(s)
+                and p.profile == Profile.LOCAL
+                and p.operation != "stream"
+            )
             or (s.role == "provider-import" and p.operation == "files")
             or (s.mode == "test" and s.role == "api")
         ),
@@ -258,3 +264,12 @@ def readiness(s):
             )
         )
     return rows
+
+
+def history_scope(s):
+    from sqlalchemy import make_url
+
+    return s.mode == "demo" and make_url(s.url).database in (
+        "history_demo",
+        "research_browser_demo",
+    )

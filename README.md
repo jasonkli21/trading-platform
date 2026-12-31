@@ -2,6 +2,19 @@
 
 A private research inbox and paper decision journal for one owner. Follow an amended filing, challenge it against peers and contrary accounts, then reconcile fictional activity with the paper paths.
 
+## Explore a historical decision
+
+Phase 6 runs locally on fictional US issuers and funds. It needs Python 3.12 via uv, Node 24, pnpm 11.25.0, Make and native PostgreSQL 16 tools on PATH. Run as a regular user. There are no keys, accounts or incremental provider charges.
+
+```sh
+make setup
+make history-local
+```
+
+For the interactive version run `make history-serve`. Open [Research](http://127.0.0.1:8000/#research) and expand **Data history**. Pin NOVA's original sales comparison, then choose **Pending**, **Amended** and **Restated**. Look for −10%, a blocked comparison, +2% and −15%. Open the dated filing to inspect its comparative. **Missing** blocks NOVA's rolling return. **Repaired** restores it. Freeze the view and preview the separate WORLD / CHIP / BILL paper dataset. The prepared exploratory trial appears in Experiments.
+
+Each command creates a separate private cluster. The noninteractive command stops it after verification. Ctrl-C ends the interactive session. Use the [operating instructions](docs/operations.md#historical-research) for persistent workspaces, [metric and reader contract](docs/history.md) for calculations and [Phase 6 record](docs/phase-6-status.md) for limits. External access, distribution and activation remain held.
+
 ## Try the offline provider workflow
 
 **Phase 5 is for isolated local verification. External activation remains held.** No provider accounts, keys or broker login are needed. Use the complete working tree, Python 3.12 via uv, Node 24, pnpm 11.25.0 and Make. With native PostgreSQL 16 tools on PATH, run as a regular user from the repository root.
@@ -12,7 +25,7 @@ make provider-doctor
 make provider-local
 ```
 
-The doctor prints JSON without contacting a database or provider. Missing credentials are expected. The last command starts a new private PostgreSQL cluster on loopback, migrates to 008, runs the real clients against temporary local peers, compares the result with read-only replay and stops the cluster. Each run retains its own private bundle under `.private`. Dependency installation may require internet access. The walkthrough needs only loopback and incurs $0 in provider charges.
+The doctor prints JSON without contacting a database or provider. Missing credentials are expected. The last command starts a new private PostgreSQL cluster on loopback, migrates to 009, runs the real clients against temporary local peers, compares the result with read-only replay and stops the cluster. Each run retains its own private bundle under `.private`. Dependency installation may require internet access. The walkthrough needs only loopback and incurs $0 in provider charges.
 
 Look for −10% → pending → +2% revenue, raw $100 → $51 and adjusted $50 → $51, one −2% alert followed by its withdrawal, one repaired interval, January values 3.1 and 2.9, and three file formats sharing one dataset digest. The simulated feed stops after verification. Real publication times and intervening market revisions remain unknown.
 
@@ -32,7 +45,7 @@ Open [Settings](http://127.0.0.1:8000/#settings) and expand **Provider readiness
 
 **Before upgrading** stop all writers and preserve a complete source, lockfile, database and private object backup. The new lockfile changes paper identity. Replay existing 007 paper and review histories with their matching build. Start new studies in separate workspaces.
 
-**Phase 3 is isolated practice only.** See the [independent review](docs/phase-3-review.md), [implementation handoff](docs/phase-3-status.md) and [M2 release hold](docs/phase-2-review.md). Migrate a copy to 008 with a matched backup before restarting the API and workers. Preserve existing 005 review histories with their original code and lockfile. Start the hardened walkthrough in a fresh workspace. Connected and hosted servers omit the paper and review APIs. Real accounts, external inference, real broker sessions and strategy activation remain held.
+**Phase 3 is isolated practice only.** See the [independent review](docs/phase-3-review.md), [implementation handoff](docs/phase-3-status.md) and [M2 release hold](docs/phase-2-review.md). Migrate a copy to 009 with a matched backup before restarting the API and workers. Preserve existing 005 review histories with their original code and lockfile. Start the hardened walkthrough in a fresh workspace. Connected and hosted servers omit the paper and review APIs. Real accounts, external inference, real broker sessions and strategy activation remain held.
 
 ## Try a simulated alert
 

@@ -18,3 +18,4 @@
 !services/api/migrations/env.py
 !services/api/migrations/versions/*.py
 !services/api/alembic.ini
+!services/api/app/history/*.py

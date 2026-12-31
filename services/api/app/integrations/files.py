@@ -195,6 +195,10 @@ def intake(engine, s, manifest, raw, fmt, confirm=None):
     with engine.connect() as c:
         db = DB(c)
         db.check(s)
+        if s.role == "history-demo":
+            from ..history.intake import guard as history_guard
+
+            history_guard(db, s)
         prior = journal.latest(db, h.stream)
         head = prior.get("digest")
         token = digest([fmt, source, meta, key, head])
@@ -242,6 +246,10 @@ def intake(engine, s, manifest, raw, fmt, confirm=None):
         db = DB(c)
         db.lock()
         db.check(s)
+        if s.role == "history-demo":
+            from ..history.intake import guard as history_guard
+
+            history_guard(db, s)
         allowed(s)
         current = journal.latest(db, h.stream).get("digest")
         need(current in (head, key), "Stale preview")

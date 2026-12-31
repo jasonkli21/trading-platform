@@ -345,6 +345,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** History */
+        get: operations["history_v1_history_get"];
+        put?: never;
+        /** Save */
+        post: operations["save_v1_history_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/history/{ident}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview */
+        get: operations["preview_v1_history__ident__preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/incidents": {
         parameters: {
             query?: never;
@@ -1330,6 +1365,76 @@ export interface components {
             /** Stream */
             stream: string;
         };
+        /** Decision */
+        Decision: {
+            /**
+             * Basis
+             * @default raw-actions
+             * @constant
+             */
+            basis: "raw-actions";
+            /**
+             * Calendar
+             * @default XNYS
+             * @constant
+             */
+            calendar: "XNYS";
+            /**
+             * Cutoff
+             * Format: date-time
+             */
+            cutoff: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Frequency
+             * @default day
+             * @enum {string}
+             */
+            frequency: "day" | "minute";
+            /** Instrument */
+            instrument?: string | null;
+            /** Metrics */
+            metrics?: string[];
+            /**
+             * Missing
+             * @default block
+             * @constant
+             */
+            missing: "block";
+            /**
+             * Mode
+             * @default reconstructed
+             * @enum {string}
+             */
+            mode: "observed" | "reconstructed" | "latest";
+            /**
+             * Source
+             * @default fictional files
+             * @constant
+             */
+            source: "fictional files";
+            /**
+             * Start
+             * Format: date
+             * @default 2022-01-03
+             */
+            start: string;
+            /**
+             * Windows
+             * @default [
+             *       20,
+             *       60
+             *     ]
+             */
+            windows: [
+                number,
+                number
+            ];
+        };
         /** Desk */
         Desk: {
             /** Datasets */
@@ -1617,6 +1722,42 @@ export interface components {
              */
             vintage: "synthetic" | "reconstructed" | "latest" | "observed";
         };
+        /** HistoryFreeze */
+        HistoryFreeze: {
+            /** Economic */
+            economic: string;
+            /** Id */
+            id: string;
+        };
+        /** HistoryView */
+        HistoryView: {
+            /** Eligible */
+            eligible: number;
+            /** Evidence */
+            evidence: components["schemas"]["Source"][];
+            /** Excluded */
+            excluded: number;
+            /** Failures */
+            failures: string[];
+            /** Files */
+            files: number;
+            /** Frozen */
+            frozen: string[];
+            /** Members */
+            members: components["schemas"]["Member"][];
+            /** Observed */
+            observed: number;
+            /** Through */
+            through: string | null;
+            /** Units */
+            units: {
+                [key: string]: string;
+            };
+            /** Unresolved */
+            unresolved: number;
+            /** Version */
+            version: number;
+        };
         /** Holding */
         Holding: {
             body: components["schemas"]["Snapshot-Output"];
@@ -1688,6 +1829,33 @@ export interface components {
             /** Proposal */
             proposal: string;
         };
+        /** Member */
+        Member: {
+            /** Effective */
+            effective: string;
+            /** Expected */
+            expected: number;
+            /** Gaps */
+            gaps: string[];
+            /** Issuer */
+            issuer: string;
+            /** Reasons */
+            reasons: string[];
+            /** Sector */
+            sector: string;
+            /** Security */
+            security: string;
+            /** Status */
+            status: string;
+            /** Symbol */
+            symbol: string;
+            /** Valid */
+            valid: number;
+            /** Values */
+            values: {
+                [key: string]: string | null;
+            };
+        };
         /** Message */
         Message: {
             /**
@@ -1736,6 +1904,17 @@ export interface components {
             cursor: number;
             /** Items */
             items: components["schemas"]["Alert"][];
+        };
+        /** PaperPreview */
+        PaperPreview: {
+            /** Actions */
+            actions: number;
+            /** Assets */
+            assets: string[];
+            /** Digest */
+            digest: string;
+            /** Sessions */
+            sessions: number;
         };
         /** Pending */
         "Pending-Input": {
@@ -2391,6 +2570,23 @@ export interface components {
             ];
             /** Unsettled */
             unsettled: string;
+        };
+        /** Source */
+        Source: {
+            /** Day */
+            day: string;
+            /** Details */
+            details: string;
+            /** Entity */
+            entity: string;
+            /** Published */
+            published: string;
+            /** Ready */
+            ready: string;
+            /** Ref */
+            ref: string;
+            /** Series */
+            series: string;
         };
         /** Stage */
         Stage: {
@@ -3455,6 +3651,108 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Record_Book_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    history_v1_history_get: {
+        parameters: {
+            query: {
+                day: string;
+                cutoff: string;
+                mode: "observed" | "reconstructed" | "latest";
+                asset?: string;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_v1_history_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Decision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryFreeze"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_v1_history__ident__preview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ident: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaperPreview"];
                 };
             };
             /** @description Validation Error */

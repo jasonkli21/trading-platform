@@ -383,6 +383,9 @@ def create_app(s: Settings):
         mount(app, engine, s)
         mount_review(app, engine, s)
         mount_stream(app, engine, s)
+        from .history.routes import mount as mount_history
+
+        mount_history(app, engine, s)
 
     path = ROOT / "apps/web/dist"
     if path.is_dir():

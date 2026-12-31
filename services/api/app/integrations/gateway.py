@@ -73,6 +73,13 @@ class Gateway:
             db.run("set local lock_timeout='2s'")
             db.run("select pg_advisory_xact_lock(826609)")
             db.check(self.s)
+            if self.s.role == "history-demo":
+                need(
+                    not db.one("select proof from provider_demo")
+                    and db.one("select current_database() name")["name"]
+                    in ("history_demo", "research_browser_demo"),
+                    "Dedicated history workspace required",
+                )
             now = db.one("select clock_timestamp() t")["t"]
             admit(self.p, now.timestamp(), self.cap.origin, path)
             yield db, now

@@ -62,6 +62,14 @@ jobs:
           make provider-doctor migrate provider-demo
           PGOPTIONS="-c default_transaction_read_only=on" make provider-verify
           make restore
+      - name: Freeze and restore synthetic history
+        run: |
+          export PATH="/usr/lib/postgresql/16/bin:$PATH" OBJECTS="$RUNNER_TEMP/history-objects"
+          export DATABASE_URL=postgresql+psycopg://postgres:local@127.0.0.1:55439/history_demo RESTORE_SOURCE=history_demo
+          PGPASSWORD=local createdb -h 127.0.0.1 -p 55439 -U postgres history_demo
+          make migrate history-demo
+          PGOPTIONS="-c default_transaction_read_only=on" make history-verify
+          make restore
       - run: docker build -t research:check .
       - name: Check packaged review modules and web bundle offline
         run: |
@@ -71,8 +79,10 @@ jobs:
           from app.integrations.cli import selfcheck
           from alembic.config import Config
           from alembic.script import ScriptDirectory
-          assert ScriptDirectory.from_config(Config("alembic.ini")).get_current_head() == "008"
+          assert ScriptDirectory.from_config(Config("alembic.ini")).get_current_head() == "009"
           selfcheck()
+          from app.history.cli import selfcheck as history_check
+          history_check()
           from app.review import jobs, routes
           assert (http.ROOT / "apps/web/dist/index.html").is_file()
           assert (http.ROOT / "services/api/migrations/versions/007_stream_policy_boundary.py").is_file()

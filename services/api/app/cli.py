@@ -119,7 +119,7 @@ def main():
             db.lock()
             db.check(s)
             db.run(
-                "truncate provider_demo,provider_result,provider_attempt,provider_lease,provider_file,stream_control,stream_policy,stream_quota,review_visibility,sandbox_event,extraction_reservation,paper_visibility,draft,availability,entity,version,command,poll,incident,work,scheduled,delivery,inbox,throttle cascade"
+                "truncate history_bridge,history_snapshot,history_chunk,provider_demo,provider_result,provider_attempt,provider_lease,provider_file,stream_control,stream_policy,stream_quota,review_visibility,sandbox_event,extraction_reservation,paper_visibility,draft,availability,entity,version,command,poll,incident,work,scheduled,delivery,inbox,throttle cascade"
             )
             db.run(
                 "update workspace set review_time=null,paper_time=null,simulated=null,heartbeat=null,duplicates=0"
@@ -149,7 +149,7 @@ def main():
             print("Verified objects", len(objects))
         if args.arg:
             reports = [r for r in reports if str(r["id"]) == args.arg]
-        papers = streams = 0
+        papers = streams = histories = 0
         if not args.arg and s.mode in {"demo", "test"}:
             from .paper import jobs, journal
 
@@ -163,6 +163,18 @@ def main():
             with engine.connect() as c:
                 db = DB(c)
                 db.run("set transaction isolation level repeatable read,read only")
+                if (
+                    action == "verify"
+                    and db.one("select to_regclass('history_chunk') present")["present"]
+                    and (
+                        db.one("select name from history_chunk")
+                        or db.one("select id from history_snapshot")
+                    )
+                ):
+                    from .history.snapshots import verify as verify_history
+
+                    histories = verify_history(db, s)["snapshots"]
+                    print("Verified history snapshots", histories)
                 print("Verified review streams", review_jobs.verify(db))
                 from .stream.verify import verify as verify_stream
 
@@ -185,7 +197,7 @@ def main():
                         if proof != retained["proof"]:
                             raise SystemExit("Provider proof mismatch")
                         print("Verified provider attempts", summary["attempts"])
-        if not reports and not papers and not streams:
+        if not reports and not papers and not streams and not histories:
             raise SystemExit("No matching reports")
         for r in reports:
             try:
@@ -203,7 +215,7 @@ def main():
             referenced = {
                 r["digest"]
                 for r in db.all(
-                    "select digest from evidence union select digest from dataset union select digest from paper_result"
+                    "select digest from evidence union select digest from dataset union select digest from paper_result union select source from history_chunk union select id from history_snapshot"
                 )
             }
         print(

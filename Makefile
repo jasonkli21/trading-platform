@@ -72,3 +72,16 @@ provider-pytest:
 .PHONY: provider-local provider-pytest
 provider-local:
 	bash infra/providers.sh
+
+.PHONY: history-demo history-sync history-verify history-preview history-confirm history-test history-local history-pytest
+history-demo history-sync history-verify history-preview history-confirm:
+	@$(API)/python -m app.history.cli $(subst history-,,$@) $(ARGS)
+history-local:
+	bash infra/history.sh
+history-test:
+	$(MAKE) MODE=test DATABASE_URL=$${TEST_DATABASE_URL:-postgresql+psycopg://postgres:local@127.0.0.1:55439/research_test} migrate history-pytest
+history-pytest:
+	$(API)/pytest -q tests/test_history*.py
+.PHONY: history-serve
+history-serve: build
+	bash infra/history.sh serve

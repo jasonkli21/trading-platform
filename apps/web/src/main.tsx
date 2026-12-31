@@ -1,3 +1,4 @@
+import { DataHistory } from "./history";
 import { Stream } from "./stream";
 import { useState, useEffect, useCallback } from "react";
 import { createRoot } from "react-dom/client";
@@ -482,7 +483,10 @@ function App() {
             <Home />
           )
         ) : page === "Research" ? (
-          <Research />
+          <>
+            {demo && <DataHistory />}
+            <Research />
+          </>
         ) : demo && page !== "Settings" ? (
           <Paper page={page} />
         ) : (

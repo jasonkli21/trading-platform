@@ -12,9 +12,43 @@ Stop the worker, API and watchdog, preserve a matching database and object backu
 
 Connected writes to versions, polls, evidence, theses and reports get markers in the same transaction. A subsequent transaction confirms committed rows against the database clock. Worker and watchdog sweeps recover pending markers. Historical queries use the prefix confirmed at cutoff, while freshness and market-session expectations use the actual cutoff. A crash or delayed confirmation may postpone a finding to the next report. Keep worker and database clocks synchronized and use the serialized application writers. Investigate old markers with `select count(*), min(written) from availability where confirmed is null`. Never backdate confirmation. Demo and test fixtures use their explicit clocks.
 
+## Historical research
+
+Use `make history-local` for an automated run or `make history-serve` to build and keep the UI open. Both use a new native PostgreSQL 16 cluster, random local password, private object directory and ephemeral loopback port. Each leaves a private bundle in .private. Keep the bundle private, including its password file. The local cluster stops on exit. Keep external egress blocked. The API listens on 127.0.0.1 port 8000. No other service needs to be running.
+
+For a persistent workflow use a fresh local PostgreSQL 16 database with local authentication. This example assumes the existing development cluster on port 55439 with its sample password. Use the matching client settings for your own cluster. Avoid the sealed provider and prior demo databases.
+
+```sh
+umask 077
+export MODE=demo PGUSER=postgres PGHOST=127.0.0.1 PGPORT=55439 PGPASSWORD=local
+export DATABASE_URL="postgresql+psycopg://postgres@127.0.0.1:$PGPORT/history_demo"
+export OBJECTS="$PWD/.private/history-objects"
+createdb history_demo
+make migrate
+make history-sync ARGS=--preview
+make history-demo
+PGOPTIONS="-c default_transaction_read_only=on" make history-verify verify
+RESTORE_SOURCE=history_demo LOCAL_PORT="$PGPORT" make restore
+make build api
+```
+
+`history-demo` runs the scripted protocol checks once, imports all local files, prints the amendment sequence, freezes two views, previews and confirms the generated synthetic triple, and registers an exploratory trial. A repeat rechecks the inventory and existing result. For a files-only workspace start with `make history-sync` and freeze in Research. A fresh 2025 observed cutoff will have no evidence because real imports occurred later. Use reconstructed mode for the fictional timeline. Latest is exploratory.
+
+| Operation | Command or response |
+| --- | --- |
+| Estimate requests | `make history-sync ARGS="--plan bars-minute --start 2025-11-28 --end 2025-12-01 --assets CHIP"`. Daily, bars-day, bars-minute, observations and file plans are estimates. No user-selected request goes to a provider. |
+| Stage local files | `make history-sync ARGS="--through 2025-1"` imports reference and daily files, then repeat through pending, amended, restated, corrections and repair. Omit --through for all. --start and --end select intersecting whole half-year files, including all instruments. Reference data is one file. Add --preview for actual file expectations. |
+| Resume or catch up | Repeat the same command. A failed chunk leaves a reason and can retry immediately. A crashed claim expires after two minutes. `make history-sync ARGS=--tick` rereads overlapping files from seven calendar days before the contiguous daily boundary. Use the full sync after an interrupted multi-file revision import. |
+| Older repairs | `make history-sync ARGS="--repair corrections"` includes WATT action revisions and the ARCH retraction. `--repair repair` restores the December NOVA close. These are fixed private revision files. A complete file watermark does not imply a valid close for every name. |
+| Additional paper preview | Copy the full frozen ID into SNAPSHOT. Run `make history-preview ARGS="--snapshot $SNAPSHOT"`. Check session count, assets, action count and dataset digest, then set TOKEN to the returned preview token. |
+| Confirm and run | `make history-confirm ARGS="--snapshot $SNAPSHOT --token $TOKEN"` with the same workspace. A stale head requires fresh preview. Retry the original token after an interrupted confirmation. Use Experiments to inspect queued or failed work. `PAPER=off` blocks the bridge. |
+| Verification | `make history-test` resets research_test only. `make history-verify` requires a frozen snapshot. Missing files, changed rights, mismatched engine or damaged evidence require investigation and matching-source restore. Never restamp. |
+
+Stop all writers before backup. Archive the complete source including untracked runtime files, uv.lock, the private object tree and a custom-format pg_dump together. Migrate a **copy** from 008 to 009. This adds four tables and leaves existing engine identities intact. Run the original branch verification as well as general verification. The restore drill copies objects and uses a separate database under read-only verification. For rollback restore the 008 dump and objects under their matching archived code and lock. No in-place downgrade is supplied. Reset is destructive and only for disposable demo workspaces. The normal offline quarantine includes history references.
+
 ## Offline provider workflow
 
-**Use schema 008 and a dedicated fictional workspace. All external dispatch remains held.** The [quick start](../README.md#try-the-offline-provider-workflow) uses the normal locked dependencies plus websockets and PyArrow. Use a private workstation with local PostgreSQL 16 and external networking disabled after installation. No provider credentials are read for requests. Local peers bind to 127.0.0.1 on ephemeral ports and use only fake credentials.
+**Use schema 009 and a dedicated fictional workspace. All external dispatch remains held.** The [quick start](../README.md#try-the-offline-provider-workflow) uses the normal locked dependencies plus websockets and PyArrow. Use a private workstation with local PostgreSQL 16 and external networking disabled after installation. No provider credentials are read for requests. Local peers bind to 127.0.0.1 on ephemeral ports and use only fake credentials.
 
 - `make provider-doctor` emits a configuration-only JSON report. No SQL, file changes or probes. Settings → Provider readiness and `(cd services/api && .venv/bin/python -m app.integrations.cli doctor --workspace)` add read-only local SQL health. Presence refers to that process. An unchecked operation has no live evidence. Local success describes a prior check. Cache age is measured from receipt. A stream handshake does not imply continuing coverage.
 - `make provider-local` starts a fresh native cluster using a generated local password, creates provider_demo, migrates, compares the demo and verification JSON, then stops its server. Each private bundle contains the database, local password, objects, server log and both JSON files. Protect and archive the entire directory. A new run creates another bundle. For a persistent interactive session use the dedicated Compose commands in README.
@@ -50,7 +84,7 @@ HTTP uses a four-second socket timeout, a 12-second read deadline, identity enco
 
 ### Daily file contract v1
 
-Use an unseeded local demo database migrated to 008 with a separate absolute OBJECTS root. Keep PAPER enabled. Generate equivalent valid files, invalid examples and a manifest. This example uses CSV. Repeat with daily.json and daily.parquet, previewing each file separately.
+Use an unseeded local demo database migrated to 009 with a separate absolute OBJECTS root. Keep PAPER enabled. Generate equivalent valid files, invalid examples and a manifest. This example uses CSV. Repeat with daily.json and daily.parquet, previewing each file separately.
 
 ```sh
 make provider-examples
@@ -285,7 +319,7 @@ The [container](../Dockerfile) serves the built client and API from one origin. 
 
 ## Local immediate alerts
 
-**Engineering exception for fictional practice only.** Migration 006 adds an isolated stream journal. **Use 008 for the current build** for the policy visibility boundary and use the [reviewed working tree](phase-4-review.md). No collector starts at API startup. No provider secrets, hosted flags, internet, mail, push, broker, inference or extra service are needed. Use a private machine and loopback Postgres. Keep external egress disabled and leave `HOSTED`, `K_SERVICE`, `ROLE`, mail and provider settings unset. No flag or account entitlement enables a live stream. Use `MODE=demo` and a separate, empty database ending in `_demo` with an absolute private `OBJECTS` directory. The CLI refuses stream scenarios in test and connected mode. The backend tests alone create isolated test fixtures.
+**Engineering exception for fictional practice only.** Migration 006 adds an isolated stream journal. **Use 009 for the current build** for the policy visibility boundary and use the [reviewed working tree](phase-4-review.md). No collector starts at API startup. No provider secrets, hosted flags, internet, mail, push, broker, inference or extra service are needed. Use a private machine and loopback Postgres. Keep external egress disabled and leave `HOSTED`, `K_SERVICE`, `ROLE`, mail and provider settings unset. No flag or account entitlement enables a live stream. Use `MODE=demo` and a separate, empty database ending in `_demo` with an absolute private `OBJECTS` directory. The CLI refuses stream scenarios in test and connected mode. The backend tests alone create isolated test fixtures.
 
 ### Install or upgrade
 

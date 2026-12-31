@@ -355,3 +355,12 @@ All paths below use the existing `/v1` prefix. Commands require `X-Research` and
 | GET stream/health | Connection and symbol coverage, gaps, repairs, duplicates, storage, queue, quota and local acceptance timing. |
 
 The shadow path retains predicted outcomes with no channel handoff. It cannot change to interactive in place. A simulation can never grant connected access. Reassessment of rights, feed completeness, costs, authentication, retention and physical delivery is separate from a local G6 result.
+
+## 12. Historical research · migration 009
+
+History uses the existing local workspace, owner middleware, PostgreSQL and private object store. The local history-demo role can use fixed offline peers through the Phase 5 gateway in designated databases. Its file bridge passes through the existing v1 normalizer and confirmed ingestion. The provider_demo proof remains isolated. M1 through M4 clocks, engine sources, strategy and lockfile are unchanged.
+
+- history_chunk records independent file expectations, retries, lease and delivery timestamps. File generation and hashing precede serialized publication. A token and lease gate the atomic source reference and fact insert. A later transaction marks visibility. The daily cursor stops at the first hole.
+- history_fact stores typed economic keys, release boundaries, digest and structured operands. Listings and memberships use the latest eligible effective event. Minute and daily feeds stay separate. Whole provider interval responses retain their own origin and visibility. The [reader](history.md) makes each decision independently on a consistent database read.
+- history_snapshot pins source inventories, requests and economic hashes to private canonical artifacts. Reads recompute features on demand. No mutable cached window can survive a correction. history_bridge links confirmed synthetic datasets to the frozen request and exploratory trial.
+- The API serves bounded pages of normalized local inputs, checks a source version on freeze and uses the existing command log. Paper confirmation is a private CLI operation. Verification checks source bytes, economic inventory and recalculated projections under read-only SQL. Cross-phase replay still requires matching source and dependencies.
