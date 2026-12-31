@@ -1900,6 +1900,8 @@ export interface components {
             prior_at?: string | null;
             /** Rule */
             rule: string;
+            /** Settings */
+            settings?: number[] | null;
             /** Source */
             source?: string | null;
             /** Verified */

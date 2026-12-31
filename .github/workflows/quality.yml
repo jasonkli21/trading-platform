@@ -60,6 +60,7 @@ jobs:
           from app.stream import routes as stream_routes
           from app.review import jobs, routes
           assert (http.ROOT / "apps/web/dist/index.html").is_file()
+          assert (http.ROOT / "services/api/migrations/versions/007_stream_policy_boundary.py").is_file()
           assert (http.ROOT / "services/api/migrations/versions/006_stream.py").is_file()
           assert (http.ROOT / "services/api/migrations/versions/005_review.py").is_file()
           '

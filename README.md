@@ -2,11 +2,11 @@
 
 A private research inbox and paper decision journal for one owner. Follow an amended filing, challenge it against peers and contrary accounts, then reconcile fictional activity with the paper paths.
 
-**Phase 3 is isolated practice only.** See the [independent review](docs/phase-3-review.md), [implementation handoff](docs/phase-3-status.md) and [M2 release hold](docs/phase-2-review.md). Migrate to 006 with a matched backup before restarting the API and workers. Preserve existing 005 review histories with their original code and lockfile. Start the hardened walkthrough in a fresh workspace. Connected and hosted servers omit the paper and review APIs. Real accounts, external inference, real broker sessions and strategy activation remain held.
+**Phase 3 is isolated practice only.** See the [independent review](docs/phase-3-review.md), [implementation handoff](docs/phase-3-status.md) and [M2 release hold](docs/phase-2-review.md). Migrate to 007 with a matched backup before restarting the API and workers. Preserve existing 005 review histories with their original code and lockfile. Start the hardened walkthrough in a fresh workspace. Connected and hosted servers omit the paper and review APIs. Real accounts, external inference, real broker sessions and strategy activation remain held.
 
 ## Try a simulated alert
 
-**Phase 4 is offline only and awaits independent review.** See [the handoff and release holds](docs/phase-4-status.md). The collector accepts fictional protocol messages only. The feature starts disabled. It uses the existing local stack, with $0 incremental provider cost and no credentials.
+**Phase 4 is approved for isolated fictional use only.** See the [independent review and holds](docs/phase-4-review.md). Use the complete working tree. Commit `e6ce286` alone lacks the stream package, migrations and browser implementation. The collector accepts fictional protocol messages only. The feature starts disabled. It uses the existing local stack, with $0 incremental provider cost and no credentials.
 
 After `make setup`, use an empty, disposable PostgreSQL 16 database. With the Compose database already running, use the following commands from the repository root.
 
@@ -14,7 +14,7 @@ After `make setup`, use an empty, disposable PostgreSQL 16 database. With the Co
 docker compose exec db createdb -U postgres alerts_demo
 export MODE=demo DATABASE_URL=postgresql+psycopg://postgres:local@127.0.0.1:55439/alerts_demo
 export OBJECTS="$PWD/.private/alerts" RESTORE_SOURCE=alerts_demo
-mkdir -m 700 "$OBJECTS"
+mkdir -p -m 700 "$OBJECTS"
 make demo STAGE=brief
 make stream-demo STEP=opening
 make build api
