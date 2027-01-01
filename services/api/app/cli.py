@@ -175,6 +175,10 @@ def main():
 
                     histories = verify_history(db, s)["snapshots"]
                     print("Verified history snapshots", histories)
+                    if db.one("select to_regclass('study') present")["present"]:
+                        from .strategies.service import verify as verify_studies
+
+                        print("Verified studies", verify_studies(db, s))
                 print("Verified review streams", review_jobs.verify(db))
                 from .stream.verify import verify as verify_stream
 
@@ -215,7 +219,7 @@ def main():
             referenced = {
                 r["digest"]
                 for r in db.all(
-                    "select digest from evidence union select digest from dataset union select digest from paper_result union select source from history_chunk union select id from history_snapshot"
+                    "select digest from evidence union select digest from dataset union select digest from paper_result union select source from history_chunk union select id from history_snapshot union select result from study"
                 )
             }
         print(

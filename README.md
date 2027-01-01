@@ -2,6 +2,24 @@
 
 A private research inbox and paper decision journal for one owner. Follow an amended filing, challenge it against peers and contrary accounts, then reconcile fictional activity with the paper paths.
 
+## Compare fictional strategies in Experiments
+
+Phase 7 adds local strategy research on the frozen Phase 6 history. Use Python 3.12 via uv, Node 24, pnpm 11.25.0, Make and native PostgreSQL 16 tools on PATH as a regular user. Dependency installation can require network access. The walkthrough uses only loopback afterward, with no keys, accounts or incremental service charges.
+
+```sh
+make setup
+make strategy-local
+```
+
+For the interactive walkthrough run `make strategy-serve` instead of `make strategy-local`. Each starts a fresh private cluster, prepares synthetic data, runs four studies and verifies replay. The interactive command also builds the app and serves [Experiments](http://127.0.0.1:8000/#experiments). Ctrl-C stops the services. Keep the retained `.private` bundle, including the local password, private.
+
+1. Expand **Strategy research**. Select **rotation · reconstructed**. Over the fictional 2023–25 path, the 60-session rule gained 6.16% after costs. The equal CHIP / GRID sleeve gained 5.18%, fixed lower exposure gained 6.44% and the monthly trend gained 6.84%. Review **Cost and delay** and the coverage warning.
+2. Open **2022-12-30** under **Follow the ledger**. Compare with equal, open the frozen evidence and inspect the January 3 fills and closing equity. May 31, 2024 shows an order blocked at the next open. The **observed** study lacks historical local confirmations.
+3. Select **rotation · search**. Every window missed the complete-coverage threshold in 2024 H1. This search left 2025 sealed. The other studies use the known fixture for exploration. None establishes investment performance.
+4. **Fork version**, change a setting, preview, confirm and run. Use **Verify replay** to reproduce a completed study, including after recording rejection. The original monthly trials remain below Strategy research.
+
+Use migration 010 with the matching source and private objects. Local use is limited to fictional research. See the [strategy conventions and worked example](docs/strategies.md), [persistent workflow and recovery](docs/operations.md#strategy-research), [Phase 7 plan](docs/TRADING_PHASE_7_IMPLEMENTATION.md) and [independent review and gate verdicts](docs/phase-7-review.md).
+
 ## Explore a historical decision
 
 Phase 6 runs locally on fictional US issuers and funds. It needs Python 3.12 via uv, Node 24, pnpm 11.25.0, Make and native PostgreSQL 16 tools on PATH. Run as a regular user. There are no keys, accounts or incremental provider charges.
@@ -25,7 +43,7 @@ make provider-doctor
 make provider-local
 ```
 
-The doctor prints JSON without contacting a database or provider. Missing credentials are expected. The last command starts a new private PostgreSQL cluster on loopback, migrates to 009, runs the real clients against temporary local peers, compares the result with read-only replay and stops the cluster. Each run retains its own private bundle under `.private`. Dependency installation may require internet access. The walkthrough needs only loopback and incurs $0 in provider charges.
+The doctor prints JSON without contacting a database or provider. Missing credentials are expected. The last command starts a new private PostgreSQL cluster on loopback, migrates to 010, runs the real clients against temporary local peers, compares the result with read-only replay and stops the cluster. Each run retains its own private bundle under `.private`. Dependency installation may require internet access. The walkthrough needs only loopback and incurs $0 in provider charges.
 
 Look for −10% → pending → +2% revenue, raw $100 → $51 and adjusted $50 → $51, one −2% alert followed by its withdrawal, one repaired interval, January values 3.1 and 2.9, and three file formats sharing one dataset digest. The simulated feed stops after verification. Real publication times and intervening market revisions remain unknown.
 
@@ -45,7 +63,7 @@ Open [Settings](http://127.0.0.1:8000/#settings) and expand **Provider readiness
 
 **Before upgrading** stop all writers and preserve a complete source, lockfile, database and private object backup. The new lockfile changes paper identity. Replay existing 007 paper and review histories with their matching build. Start new studies in separate workspaces.
 
-**Phase 3 is isolated practice only.** See the [independent review](docs/phase-3-review.md), [implementation handoff](docs/phase-3-status.md) and [M2 release hold](docs/phase-2-review.md). Migrate a copy to 009 with a matched backup before restarting the API and workers. Preserve existing 005 review histories with their original code and lockfile. Start the hardened walkthrough in a fresh workspace. Connected and hosted servers omit the paper and review APIs. Real accounts, external inference, real broker sessions and strategy activation remain held.
+**Phase 3 is isolated practice only.** See the [independent review](docs/phase-3-review.md), [implementation handoff](docs/phase-3-status.md) and [M2 release hold](docs/phase-2-review.md). Migrate a copy to 010 with a matched backup before restarting the API and workers. Preserve existing 005 review histories with their original code and lockfile. Start the hardened walkthrough in a fresh workspace. Connected and hosted servers omit the paper and review APIs. Real accounts, external inference, real broker sessions and strategy activation remain held.
 
 ## Try a simulated alert
 
@@ -160,6 +178,7 @@ For personal offline research use a separate, unseeded demo database with a priv
 make migrate                 # Alembic upgrade head for current mode
 make schema                  # regenerate apps/web/src/schema.ts
 make check                   # Ruff, mypy, ESLint, TypeScript and production build
+make strategy-test           # isolated strategy suite, clears research_test
 make test                    # disposable research_test only
 pnpm --dir apps/web exec playwright install chromium
 make e2e                     # resets research_browser_demo, requires web build
@@ -174,4 +193,4 @@ Run `make web` alongside the API for Vite development. The built application use
 
 Read the [PRD](docs/PRD.md), [architecture](docs/ARCHITECTURE.md), [Phase 1 plan](docs/TRADING_PHASE_1_IMPLEMENTATION.md) and [implementation prompt](prompts/TRADING_PHASE_1_IMPLEMENTATION_PROMPT.md). The Python package in `services/api/app` supports HTTP, CLI, scheduler and worker entry points. One PostgreSQL database per workspace holds versions, claims, work, manifests and delivery state. Content-addressed private storage holds normalized evidence. The React application in `apps/web` consumes the generated API types.
 
-The [Phase 2 plan](docs/TRADING_PHASE_2_IMPLEMENTATION.md) covers the paper workflow. The [Phase 3 plan](docs/TRADING_PHASE_3_IMPLEMENTATION.md) covers bounded research, discovery, the local weekly inbox, fictional fills and the paper exchange. The [Phase 4 plan](docs/TRADING_PHASE_4_IMPLEMENTATION.md) adds synthetic immediate alerts and replay. Automatic trading remains out of scope.
+The [Phase 2 plan](docs/TRADING_PHASE_2_IMPLEMENTATION.md) covers the paper workflow. The [Phase 3 plan](docs/TRADING_PHASE_3_IMPLEMENTATION.md) covers bounded research, discovery, the local weekly inbox, fictional fills and the paper exchange. The [Phase 4 plan](docs/TRADING_PHASE_4_IMPLEMENTATION.md) adds synthetic immediate alerts and replay. The [Phase 5 plan](docs/TRADING_PHASE_5_IMPLEMENTATION.md) covers offline provider protocols. The [Phase 6 plan](docs/TRADING_PHASE_6_IMPLEMENTATION.md) adds historical research and the [Phase 7 plan](docs/TRADING_PHASE_7_IMPLEMENTATION.md) extends Experiments with frozen strategy studies. Automatic trading remains out of scope.

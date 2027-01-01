@@ -64,17 +64,23 @@ jobs:
           export PGOPTIONS="-c default_transaction_read_only=on"
           make -s provider-verify > "$RUNNER_TEMP/provider-008.json"
           unset PGOPTIONS
-          make migrate
+          (cd services/api && .venv/bin/alembic upgrade 009)
           PGOPTIONS="-c default_transaction_read_only=on" make -s provider-verify > "$RUNNER_TEMP/provider-009.json"
           cmp "$RUNNER_TEMP/provider-008.json" "$RUNNER_TEMP/provider-009.json"
-          make restore
+          make migrate restore
       - name: Freeze and restore synthetic history
         run: |
           export PATH="/usr/lib/postgresql/16/bin:$PATH" OBJECTS="$RUNNER_TEMP/history-objects"
           export DATABASE_URL=postgresql+psycopg://postgres:local@127.0.0.1:55439/history_demo RESTORE_SOURCE=history_demo
           PGPASSWORD=local createdb -h 127.0.0.1 -p 55439 -U postgres history_demo
-          make migrate history-demo
-          PGOPTIONS="-c default_transaction_read_only=on" make history-verify
+          (cd services/api && .venv/bin/alembic upgrade 009)
+          make history-demo
+          PGOPTIONS="-c default_transaction_read_only=on" make -s history-verify > "$RUNNER_TEMP/pre-010"
+          make migrate
+          PGOPTIONS="-c default_transaction_read_only=on" make -s history-verify > "$RUNNER_TEMP/post-010"
+          cmp "$RUNNER_TEMP/pre-010" "$RUNNER_TEMP/post-010"
+          make strategy-demo
+          PGOPTIONS="-c default_transaction_read_only=on" make strategy-verify
           make restore
       - run: docker build -t research:check .
       - name: Check packaged review modules and web bundle offline
@@ -85,7 +91,10 @@ jobs:
           from app.integrations.cli import selfcheck
           from alembic.config import Config
           from alembic.script import ScriptDirectory
-          assert ScriptDirectory.from_config(Config("alembic.ini")).get_current_head() == "009"
+          assert ScriptDirectory.from_config(Config("alembic.ini")).get_current_head() == "010"
+          from app.strategies import evaluation, routes as strategy_routes
+          from app.strategies.statistics import holm
+          assert holm([.01, .04, .03]) == [.03, .06, .06]
           selfcheck()
           from app.history.cli import selfcheck as history_check
           history_check()

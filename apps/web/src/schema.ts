@@ -842,6 +842,109 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/strategies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Studies */
+        get: operations["studies_v1_strategies_get"];
+        put?: never;
+        /** Change */
+        post: operations["change_v1_strategies_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/strategies/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Draft */
+        post: operations["draft_v1_strategies_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/strategies/{ident}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Result */
+        get: operations["result_v1_strategies__ident__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/strategies/{ident}/attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Attempts */
+        get: operations["attempts_v1_strategies__ident__attempts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/strategies/{ident}/evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Evidence */
+        get: operations["evidence_v1_strategies__ident__evidence_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/strategies/{ident}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Replay */
+        get: operations["replay_v1_strategies__ident__verify_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/stream/health": {
         parameters: {
             query?: never;
@@ -1199,6 +1302,13 @@ export interface components {
             spread: string | null;
             /** Symbol */
             symbol: string;
+        };
+        /** Catalog */
+        Catalog: {
+            /** Snapshots */
+            snapshots: string[];
+            /** Studies */
+            studies: components["schemas"]["Study"][];
         };
         /** @enum {string} */
         Channel: "inbox" | "capture" | "foreground";
@@ -1919,6 +2029,22 @@ export interface components {
             /** Volatility */
             volatility: string | null;
         };
+        /** Mutation */
+        Mutation: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "confirm" | "tick" | "retry" | "cancel" | "rejected" | "suspended" | "retired";
+            /** Id */
+            id: string;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+            rule?: components["schemas"]["Rule"] | null;
+        };
         /** Note */
         Note: {
             /** Text */
@@ -2088,6 +2214,21 @@ export interface components {
              * @default America/Los_Angeles
              */
             zone: string;
+        };
+        /** Preview */
+        Preview: {
+            /** Id */
+            id: string;
+            /** Protocol */
+            protocol: {
+                [key: string]: unknown;
+            };
+            /** Remaining */
+            remaining: number;
+            /** Version */
+            version: number;
+            /** Warning */
+            warning: string;
         };
         /** Price */
         Price: {
@@ -2451,6 +2592,87 @@ export interface components {
         Row: {
             [key: string]: unknown;
         };
+        /** Rule */
+        Rule: {
+            /**
+             * Band
+             * @default 0
+             */
+            band: number;
+            /**
+             * Cap
+             * @default 20
+             */
+            cap: number;
+            /**
+             * Capital
+             * @default 50000
+             */
+            capital: number;
+            /**
+             * Comparison
+             * @default default
+             * @enum {string}
+             */
+            comparison: "default" | "lower" | "higher" | "price" | "equal";
+            /**
+             * Draws
+             * @default 2000
+             */
+            draws: number;
+            /**
+             * Family
+             * @default rotation
+             * @enum {string}
+             */
+            family: "trend" | "rotation" | "absolute" | "relative" | "dual" | "crossover" | "reversion" | "volatility" | "fundamental" | "quality" | "value" | "macro" | "accumulation" | "blend";
+            /**
+             * Group
+             * @default 20
+             */
+            group: number;
+            /**
+             * Horizon
+             * @default 60
+             * @enum {integer}
+             */
+            horizon: 20 | 60 | 120;
+            /**
+             * Minimum
+             * @default 0
+             */
+            minimum: number;
+            /**
+             * Mode
+             * @default reconstructed
+             * @enum {string}
+             */
+            mode: "observed" | "reconstructed";
+            /**
+             * Netting
+             * @default true
+             */
+            netting: boolean;
+            /** Parent */
+            parent?: string | null;
+            /**
+             * Rotation Share
+             * @default 50
+             */
+            rotation_share: number;
+            /**
+             * Search
+             * @default false
+             */
+            search: boolean;
+            /** Snapshot */
+            snapshot: string;
+            /**
+             * Turnover
+             * @default 110
+             */
+            turnover: number;
+        };
         /** Run */
         Run: {
             /**
@@ -2725,6 +2947,32 @@ export interface components {
             skew: number | null;
             /** Total */
             total: number;
+        };
+        /** Study */
+        Study: {
+            /** Attempt */
+            attempt: number;
+            /** Available */
+            available: boolean;
+            /** Expired */
+            expired: boolean | null;
+            /** Id */
+            id: string;
+            /** Lifecycle */
+            lifecycle: string;
+            /** Reason */
+            reason: string | null;
+            /** Rev */
+            rev: number;
+            rule: components["schemas"]["Rule"];
+            /** State */
+            state: string;
+            /** Trials */
+            trials: {
+                [key: string]: string;
+            };
+            /** Verdict */
+            verdict: string | null;
         };
         /** Summary */
         Summary: {
@@ -4663,6 +4911,226 @@ export interface operations {
                 "application/json": components["schemas"]["Choice"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    studies_v1_strategies_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Catalog"];
+                };
+            };
+        };
+    };
+    change_v1_strategies_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Mutation"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    draft_v1_strategies_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Rule"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    result_v1_strategies__ident__get: {
+        parameters: {
+            query?: {
+                offset?: number;
+                path?: string;
+                part?: "summary" | "trace" | "values" | "events";
+            };
+            header?: never;
+            path: {
+                ident: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    attempts_v1_strategies__ident__attempts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ident: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    evidence_v1_strategies__ident__evidence_get: {
+        parameters: {
+            query: {
+                day: string;
+                path: string;
+            };
+            header?: never;
+            path: {
+                ident: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    replay_v1_strategies__ident__verify_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ident: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

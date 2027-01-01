@@ -24,11 +24,23 @@ pg_ctl -D "$bundle/db" -l "$bundle/server.log" -o "-h 127.0.0.1 -p $PGPORT -c un
 trap 'pg_ctl -D "$bundle/db" -m fast stop' EXIT
 createdb history_demo
 make migrate
-make -s history-demo
-make -s history-sync
+page=research
+if [[ "${1:-}" == strategies ]]; then
+  [[ "${PAPER:-}" != off ]] || { echo "Paper work paused"; exit 1; }
+  page=experiments
+  shift
+  make -s history-demo > "$bundle/history.log" || { cat "$bundle/history.log"; exit 1; }
+else
+  make -s history-demo
+  make -s history-sync
+fi
 PGOPTIONS="-c default_transaction_read_only=on" make -s history-verify
+if [[ "$page" == experiments ]]; then
+  make -s strategy-demo
+  PGOPTIONS="-c default_transaction_read_only=on" make -s strategy-verify
+fi
 echo "Verified private workspace $bundle"
 if [[ "${1:-}" == serve ]]; then
-  echo 'Open http://127.0.0.1:8000/#research and expand Data history. Ctrl-C stops both services.'
+  echo "Open http://127.0.0.1:8000/#$page. Ctrl-C stops both services."
   make api
 fi

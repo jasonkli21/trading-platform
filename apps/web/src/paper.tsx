@@ -1,3 +1,4 @@
+import { Strategies } from "./strategies";
 import {
   useState,
   useEffect,
@@ -704,7 +705,10 @@ export function Paper({
           </div>
         )
       ) : (
-        <Workbench desk={desk} />
+        <>
+          <Strategies />
+          <Workbench desk={desk} />
+        </>
       )}
     </div>
   );

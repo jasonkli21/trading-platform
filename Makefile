@@ -85,3 +85,17 @@ history-pytest:
 .PHONY: history-serve
 history-serve: build
 	bash infra/history.sh serve
+
+.PHONY: strategy-local strategy-serve strategy-demo strategy-verify strategy-test strategy-pytest strategy
+strategy-local:
+	bash infra/history.sh strategies
+strategy-serve: build
+	bash infra/history.sh strategies serve
+strategy-demo strategy-verify:
+	@$(API)/python -m app.strategies.cli $(subst strategy-,,$@) $(ARGS)
+strategy:
+	@$(API)/python -m app.strategies.cli $(ARGS)
+strategy-test:
+	$(MAKE) MODE=test DATABASE_URL=$${TEST_DATABASE_URL:-postgresql+psycopg://postgres:local@127.0.0.1:55439/research_test} migrate strategy-pytest
+strategy-pytest:
+	$(API)/pytest -q tests/test_strateg*.py

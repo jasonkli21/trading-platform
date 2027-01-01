@@ -48,7 +48,7 @@ Stop all writers before backup. Archive the complete source including untracked 
 
 ## Offline provider workflow
 
-**Use schema 009 and a dedicated fictional workspace. All external dispatch remains held.** The [quick start](../README.md#try-the-offline-provider-workflow) uses the normal locked dependencies plus websockets and PyArrow. Use a private workstation with local PostgreSQL 16 and external networking disabled after installation. No provider credentials are read for requests. Local peers bind to 127.0.0.1 on ephemeral ports and use only fake credentials.
+**Use schema 010 and a dedicated fictional workspace. All external dispatch remains held.** The [quick start](../README.md#try-the-offline-provider-workflow) uses the normal locked dependencies plus websockets and PyArrow. Use a private workstation with local PostgreSQL 16 and external networking disabled after installation. No provider credentials are read for requests. Local peers bind to 127.0.0.1 on ephemeral ports and use only fake credentials.
 
 - `make provider-doctor` emits a configuration-only JSON report. No SQL, file changes or probes. Settings → Provider readiness and `(cd services/api && .venv/bin/python -m app.integrations.cli doctor --workspace)` add read-only local SQL health. Presence refers to that process. An unchecked operation has no live evidence. Local success describes a prior check. Cache age is measured from receipt. A stream handshake does not imply continuing coverage.
 - `make provider-local` starts a fresh native cluster using a generated local password, creates provider_demo, migrates, compares the demo and verification JSON, then stops its server. Each private bundle contains the database, local password, objects, server log and both JSON files. Protect and archive the entire directory. A new run creates another bundle. For a persistent interactive session use the dedicated Compose commands in README.
@@ -84,7 +84,7 @@ HTTP uses a four-second socket timeout, a 12-second read deadline, identity enco
 
 ### Daily file contract v1
 
-Use an unseeded local demo database migrated to 009 with a separate absolute OBJECTS root. Keep PAPER enabled. Generate equivalent valid files, invalid examples and a manifest. This example uses CSV. Repeat with daily.json and daily.parquet, previewing each file separately.
+Use an unseeded local demo database migrated to 010 with a separate absolute OBJECTS root. Keep PAPER enabled. Generate equivalent valid files, invalid examples and a manifest. This example uses CSV. Repeat with daily.json and daily.parquet, previewing each file separately.
 
 ```sh
 make provider-examples
@@ -319,7 +319,7 @@ The [container](../Dockerfile) serves the built client and API from one origin. 
 
 ## Local immediate alerts
 
-**Engineering exception for fictional practice only.** Migration 006 adds an isolated stream journal. **Use 009 for the current build** for the policy visibility boundary and use the [reviewed working tree](phase-4-review.md). No collector starts at API startup. No provider secrets, hosted flags, internet, mail, push, broker, inference or extra service are needed. Use a private machine and loopback Postgres. Keep external egress disabled and leave `HOSTED`, `K_SERVICE`, `ROLE`, mail and provider settings unset. No flag or account entitlement enables a live stream. Use `MODE=demo` and a separate, empty database ending in `_demo` with an absolute private `OBJECTS` directory. The CLI refuses stream scenarios in test and connected mode. The backend tests alone create isolated test fixtures.
+**Engineering exception for fictional practice only.** Migration 006 adds an isolated stream journal. **Use 010 for the current build** for the policy visibility boundary and use the [reviewed working tree](phase-4-review.md). No collector starts at API startup. No provider secrets, hosted flags, internet, mail, push, broker, inference or extra service are needed. Use a private machine and loopback Postgres. Keep external egress disabled and leave `HOSTED`, `K_SERVICE`, `ROLE`, mail and provider settings unset. No flag or account entitlement enables a live stream. Use `MODE=demo` and a separate, empty database ending in `_demo` with an absolute private `OBJECTS` directory. The CLI refuses stream scenarios in test and connected mode. The backend tests alone create isolated test fixtures.
 
 ### Install or upgrade
 
@@ -377,3 +377,25 @@ Run `make stream-benchmark` and `make stream-benchmark STEP=cadence` in two furt
 - **Capture uncertainty.** Inspect `stream_attempt` by stable alert ID. A proven refusal can retry within validity. Unknown acceptance remains uncertain. Never manually replay an ambiguous handoff. No local test establishes exactly-once external delivery.
 - **Pressure.** The input limit is 64 KiB and 100 messages per live frame, 128 queued batches plus one overflow marker, 4,096 receipts and 32 MiB of normalized input per demo. Input limits exclude PostgreSQL overhead, derived history, policies, command logs, WAL and backups. Monitor physical capacity independently. Stop writers before exhaustion, archive a verified bundle and begin a new disposable run. No automatic retention purge. Never remove recovery inputs in place. Missing evidence makes replay unavailable.
 - **Rollback.** Stop all writers. Retain the newer bundle separately. Restore the 005 dump to a new empty `_demo` database with `pg_restore --exit-on-error --no-owner --no-privileges -d rollback_demo "$bundle/005.dump"`. Copy the matched objects to another private directory. Use the archived 005 tree and lockfile, point DATABASE_URL and OBJECTS at those copies, and run `PGOPTIONS="-c default_transaction_read_only=on" make verify`. Compare the private inventory before switching. No destructive schema downgrade or connected rollout is supported.
+
+## Strategy research
+
+Run `make strategy-local` for disposable verification or `make strategy-serve` for the interactive [walkthrough](../README.md#compare-fictional-strategies-in-experiments). Both need PostgreSQL 16 on PATH. On Homebrew use `export PATH="$(brew --prefix postgresql@16)/bin:$PATH"`. Keep external networking disabled after setup. The fictional provider peers run only during history preparation.
+
+For persistent use start with the [history workspace](#historical-research) through `make history-demo` in a fresh history_demo database at head. Preserve its DATABASE_URL, absolute OBJECTS and local authentication. Run `make strategy-demo` once to create all four examples or create your own. Run `make build api` for the interactive client. For a CLI example from the repository root use the installed interpreter. Replace SNAP with a full reconstructed daily universe ID from the list. Copy the preview's id and version to ID and VERSION before confirming. The study starts at revision 1. Use list again for each current rev.
+
+```sh
+make strategy ARGS=list
+strategy_cli() { (cd services/api && .venv/bin/python -m app.strategies.cli "$@"); }
+RULE=$(printf '{"snapshot":"%s","family":"rotation","search":true}' "$SNAP")
+strategy_cli preview --rule "$RULE"
+strategy_cli confirm --rule "$RULE" --id "$ID" --version "$VERSION" --key "register-$ID"
+strategy_cli tick --id "$ID" --version 1 --key "first-$ID"
+strategy_cli list
+PGOPTIONS='-c default_transaction_read_only=on' make strategy-verify
+```
+
+- A tick runs one bounded job in the calling process. Experiments polls the validation progress while the study runs. Open run attempts to see prior failures and paths started before interruption. Repeat an ambiguous request with its original key and version. A new attempt requires a fresh key. After 180 seconds an expired claim can be taken by a new tick with the current revision. A failed job accepts `strategy_cli retry --id "$ID" --version "$REV"` before the next tick. Three attempts maximum. Check disk, rights, configuration and object checksums first.
+- Use `strategy_cli cancel --id "$ID" --version "$REV"` on registered or running work. To record a conclusion substitute rejected, suspended or retired and add `--reason "Incomplete coverage"`. These actions end work on that version. Fork via a new preview with a changed rule and the original ID in parent. Replaying the parent remains available. A stale preview needs a fresh preview. A full queue requires completing or cancelling queued work. At the study limit preserve the workspace and start a separate archive generation.
+- Set PAPER=off on all processes and restart to pause new commands. Read-only verification and inspection remain available. To verify one study use `strategy_cli verify --id "$ID"`. An unavailable object, changed engine or expired permission stops replay. Never repair from a provider. Restore matching evidence and source and recheck rights. Use the normal offline quarantine only with workers stopped.
+- Before upgrading a populated 009 workspace, stop writers, save the database, private files, complete source and lockfiles together. On a copy compare `make history-verify` before and after `make migrate`. Version 010 adds scope, study and attempt tables. For the local restore drill run `LOCAL_PORT="$PGPORT" RESTORE_SOURCE=history_demo make restore` with the same PGUSER, PGPASSWORD and OBJECTS. Roll back by restoring the original 009 dump and files with the archived 009 source. Never downgrade in place. Demo reset also clears studies.
