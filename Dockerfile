@@ -16,6 +16,9 @@ COPY services/api/alembic.ini ./
 COPY services/api/app/ ./app/
 COPY services/api/migrations/ ./migrations/
 COPY --from=web /web/dist /srv/apps/web/dist
+RUN test -s app/recommendations/service.py \
+    && test -s migrations/versions/012_recommendations.py \
+    && test -s /srv/apps/web/dist/index.html
 ENV PATH=/srv/services/api/.venv/bin:$PATH PYTHONUNBUFFERED=1 HOSTED=1 MODE=connected
 USER research
 CMD ["uvicorn","app.main:app","--host","0.0.0.0","--port","8080","--no-proxy-headers","--no-access-log"]

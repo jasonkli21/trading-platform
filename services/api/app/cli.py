@@ -189,6 +189,10 @@ def main():
 
                     print("Verified analyst notes", verify_analysts(db, s, True))
                 print("Verified review streams", review_jobs.verify(db))
+                if action == "verify":
+                    from .recommendations.service import verify as verify_recommendations
+
+                    print("Verified recommendations", verify_recommendations(db, s))
                 from .stream.verify import verify as verify_stream
 
                 if db.one("select to_regclass('stream_control') present")["present"]:

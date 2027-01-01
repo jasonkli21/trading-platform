@@ -2,6 +2,22 @@
 
 A private research inbox and paper decision journal for one owner. Follow an amended filing, challenge it against peers and contrary accounts, then reconcile fictional activity with the paper paths.
 
+## Compare a fictional portfolio decision
+
+Use Python 3.12 via uv, Node 24, pnpm 11.25.0, Make and native PostgreSQL 16 tools on PATH as a regular user. Each launcher creates a private loopback database. No accounts, inference or external services are needed.
+
+```sh
+make setup
+make recommendation-local
+make recommendation-serve
+# Stop with Ctrl-C before starting the independent ending
+make recommendation-serve SCENARIO=outcomes
+```
+
+Open [Decisions](http://127.0.0.1:8000/#decisions). Expand the $14,000 semiconductor total. The $10,000 CHIPS holding explains only part of it. WORLD contributes another $4,000. Compare the 12% resize and 10% rule, then **Update comparison** and **Confirm paper resize** to keep a fictional receipt. This creates no fill.
+
+For the corrected ending, start a fresh open run. Before confirming, run the printed `advance` command ending in `correct` in a second terminal and reload. Use `expire` instead to test silence. The outcomes launcher separately prepares the scripted 12% decision and matched $49,800 close. See the [walkthrough and calculations](docs/recommendations.md), [operations](docs/operations.md#local-recommendations) and [verification status](docs/phase-9-status.md). External activation stays held.
+
 ## Follow a research question
 
 Phase 8 uses fictional evidence only. Use Python 3.12 via uv, Node 24, pnpm 11.25.0, Make and PostgreSQL 16 tools on PATH as a regular user.

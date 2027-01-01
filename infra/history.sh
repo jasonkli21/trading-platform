@@ -22,6 +22,11 @@ printf '%s\n' "$PGPASSWORD" > "$bundle/password"
 initdb -U postgres --encoding=UTF8 --auth=scram-sha-256 --pwfile="$bundle/password" -D "$bundle/db" >/dev/null
 pg_ctl -D "$bundle/db" -l "$bundle/server.log" -o "-h 127.0.0.1 -p $PGPORT -c unix_socket_directories=''" start
 trap 'pg_ctl -D "$bundle/db" -m fast stop' EXIT
+if [[ "${1:-}" == recommendation ]]; then
+  shift
+  source infra/recommendations.sh
+  exit
+fi
 page=research
 if [[ "${1:-}" == analyst ]]; then
   shift

@@ -1,3 +1,4 @@
+import { Recommendations } from "./recommendations";
 import { Strategies } from "./strategies";
 import {
   useState,
@@ -690,10 +691,16 @@ export function Paper({
         {!desk.enabled && " · Paused"}
       </div>
       {page === "Portfolio" ? (
-        <Portfolio desk={desk} />
+        <Recommendations page={page}>
+          <Portfolio desk={desk} />
+        </Recommendations>
       ) : page === "Decisions" ? (
         cards.length ? (
-          cards.map((c) => <Card key={c.id} c={c} desk={desk} />)
+          <Recommendations page={page}>
+            {cards.map((c) => (
+              <Card key={c.id} c={c} desk={desk} />
+            ))}
+          </Recommendations>
         ) : (
           <div className="card pad">
             <h2>No monthly evaluations yet</h2>

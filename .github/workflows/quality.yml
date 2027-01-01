@@ -38,7 +38,9 @@ jobs:
       - run: pnpm --dir apps/web exec playwright install --with-deps chromium
       - run: make e2e
       - run: make paper-demo && make paper-demo STEP=correct && make paper-demo STEP=close && make paper-verify
-      - run: sudo apt-get update && sudo apt-get install -y postgresql-client-16
+      - run: sudo apt-get update && sudo apt-get install -y postgresql-client-16 postgresql-16
+      - name: Verify isolated fictional decisions and matched restore
+        run: PATH="/usr/lib/postgresql/16/bin:$PATH" make recommendation-local
       - run: PATH="/usr/lib/postgresql/16/bin:$PATH" make restore
       - name: Replay and restore the isolated weekly review
         env:
@@ -91,7 +93,11 @@ jobs:
           from app.integrations.cli import selfcheck
           from alembic.config import Config
           from alembic.script import ScriptDirectory
-          assert ScriptDirectory.from_config(Config("alembic.ini")).get_current_head() == "011"
+          assert ScriptDirectory.from_config(Config("alembic.ini")).get_current_head() == "012"
+          from app.recommendations.inputs import composition, validate, NOW
+          from app.recommendations.analytics import exposure, D
+          from app.recommendations.service import verify as verify_recommendations
+          assert exposure(validate(composition(2), NOW), list(map(D, [40000,10000,0])), D(0))["sectors"]["chips"] == 14000
           from app.analysts.evaluation import evaluate
           assert len(evaluate()) == 10
           from app.strategies import evaluation, routes as strategy_routes

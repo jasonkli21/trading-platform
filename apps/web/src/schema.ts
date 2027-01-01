@@ -792,6 +792,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/recommendations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listing */
+        get: operations["listing_v1_recommendations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/recommendations/cohort": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Responses */
+        get: operations["responses_v1_recommendations_cohort_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/recommendations/{ident}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read */
+        get: operations["read_v1_recommendations__ident__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/recommendations/{ident}/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Compare */
+        post: operations["compare_v1_recommendations__ident__compare_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/recommendations/{ident}/outcome": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Results */
+        get: operations["results_v1_recommendations__ident__outcome_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/recommendations/{ident}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decide */
+        post: operations["decide_v1_recommendations__ident__review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/reports": {
         parameters: {
             query?: never;
@@ -1213,6 +1315,12 @@ export interface components {
             /** Symbols */
             symbols: string[];
         };
+        /** Analysis */
+        Analysis: {
+            /** Cases */
+            cases: components["schemas"]["Scenario"][];
+            window: components["schemas"]["Window"];
+        };
         /** AnalysisAction */
         AnalysisAction: {
             /**
@@ -1543,6 +1651,27 @@ export interface components {
             /** Start */
             start: string;
         };
+        /** Cohort */
+        Cohort: {
+            /** At */
+            at: string;
+            /** Horizons */
+            horizons: {
+                [key: string]: {
+                    [key: string]: {
+                        [key: string]: number;
+                    };
+                };
+            };
+            /** Rows */
+            rows: {
+                [key: string]: unknown;
+            }[];
+            /** Totals */
+            totals: {
+                [key: string]: number;
+            };
+        };
         /** Comparison */
         Comparison: {
             /** Loss */
@@ -1551,6 +1680,30 @@ export interface components {
             met: boolean;
             /** Reduction */
             reduction: string;
+        };
+        /** Concentration */
+        Concentration: {
+            /** Effective */
+            effective: string;
+            /** Five */
+            five: string;
+            /** Hhi */
+            hhi: string;
+            /** Largest */
+            largest: string;
+            /** Top */
+            top: string[];
+        };
+        /** Confirmation */
+        Confirmation: {
+            options: components["schemas"]["Options"];
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+            /** Token */
+            token: string;
         };
         /** Counts */
         Counts: {
@@ -1890,6 +2043,91 @@ export interface components {
             /** Stages */
             stages: components["schemas"]["Stage"][];
         };
+        /** Explanation */
+        Explanation: {
+            /** Adapter */
+            adapter: {
+                [key: string]: unknown;
+            };
+            /** Allowed */
+            allowed: boolean;
+            analysis: components["schemas"]["Analysis"] | null;
+            /** Analyzed */
+            analyzed: string;
+            card: components["schemas"]["Proposal"];
+            context: components["schemas"]["NoteView"] | null;
+            /** Current */
+            current: boolean;
+            dependencies: components["schemas"]["Pins"];
+            /** Error */
+            error: string;
+            /** Id */
+            id: number;
+            /** Next */
+            next: number | null;
+            /** Policy */
+            policy: {
+                [key: string]: string;
+            };
+            /** Prior */
+            prior: number | null;
+            /** Token */
+            token: string | null;
+        };
+        /** Exposure */
+        Exposure: {
+            /** Cash */
+            cash: string;
+            /** Chip Weight */
+            chip_weight: string;
+            /** Chips */
+            chips: {
+                [key: string]: string;
+            };
+            /** Countries */
+            countries: {
+                [key: string]: string;
+            };
+            /** Coverage */
+            coverage: string;
+            /** Direct */
+            direct: {
+                [key: string]: string;
+            };
+            /** Equity */
+            equity: string;
+            /** Funds */
+            funds: {
+                [key: string]: string;
+            };
+            /** Issuers */
+            issuers: {
+                [key: string]: {
+                    [key: string]: string;
+                };
+            };
+            /** Nav */
+            nav: string;
+            /** Overlap */
+            overlap: string;
+            rank: components["schemas"]["Concentration"] | null;
+            /** Sectors */
+            sectors: {
+                [key: string]: string;
+            };
+            /** Shared */
+            shared: {
+                [key: string]: string;
+            };
+            /** Shared Usd */
+            shared_usd: string;
+            /** Totals */
+            totals: {
+                [key: string]: string;
+            };
+            /** Unsettled */
+            unsettled?: string | null;
+        };
         /** Finding */
         Finding: {
             /** Change */
@@ -2099,6 +2337,23 @@ export interface components {
             /** Rev */
             rev: number;
         };
+        /** Impact */
+        Impact: {
+            /** Covered */
+            covered: string;
+            /** Delta */
+            delta: string;
+            /** Difference */
+            difference: string;
+            /** End */
+            end: string;
+            /** Fraction */
+            fraction: string;
+            /** Months */
+            months: string[];
+            /** Shock */
+            shock: string;
+        };
         /** Issuer */
         Issuer: {
             /** Cik */
@@ -2267,6 +2522,69 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** Options */
+        Options: {
+            /**
+             * Chips Bp
+             * @default 1200
+             */
+            chips_bp: number;
+            /**
+             * Choice
+             * @default resize
+             * @enum {string}
+             */
+            choice: "resize" | "follow" | "defer" | "skip";
+            /**
+             * Rate Bp
+             * @default 200
+             */
+            rate_bp: number;
+            /**
+             * Shock Bp
+             * @default -3000
+             */
+            shock_bp: number;
+        };
+        /** Outcome */
+        Outcome: {
+            /** Books */
+            books: components["schemas"]["OutcomeBook"][];
+            cohort: components["schemas"]["Cohort"];
+            research: components["schemas"]["ResearchScore"] | null;
+        };
+        /** OutcomeBook */
+        OutcomeBook: {
+            /** At */
+            at: string;
+            /** Checksum */
+            checksum: string;
+            /** Frozen */
+            frozen: string | null;
+            /** Marks */
+            marks: string[];
+            /** Matched */
+            matched: boolean;
+            /** Observed */
+            observed: {
+                [key: string]: string;
+            }[];
+            result: components["schemas"]["Balance"];
+            /** Revision */
+            revision: number;
+            /** Run */
+            run: string;
+            /** Simulated */
+            simulated: {
+                [key: string]: unknown;
+            }[];
+            /** Terms */
+            terms: {
+                [key: string]: {
+                    [key: string]: string;
+                };
+            };
+        };
         /** Page */
         Page: {
             /** Cursor */
@@ -2298,6 +2616,32 @@ export interface components {
             asset: string;
             /** Value */
             value: string;
+        };
+        /** Pins */
+        Pins: {
+            /** Composition */
+            composition: {
+                [key: string]: unknown;
+            };
+            /** Dataset */
+            dataset: string;
+            /** Decision */
+            decision: string;
+            /** Engine */
+            engine: string;
+            /** Holding */
+            holding: string;
+            /** Note */
+            note: number | null;
+            /** Ready */
+            ready: string;
+            run: components["schemas"]["TrialProof"] | null;
+            /** Signal */
+            signal: string;
+            /** Stage */
+            stage: number;
+            /** Trial */
+            trial: string;
         };
         /** Plan */
         Plan: {
@@ -2724,6 +3068,23 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** ResearchScore */
+        ResearchScore: {
+            /** Claim */
+            claim: string;
+            /** Counts */
+            counts: {
+                [key: string]: number | string | null;
+            };
+            /** Cutoff */
+            cutoff: string;
+            /** Demand */
+            demand: {
+                [key: string]: number | string | null;
+            };
+            /** Issue */
+            issue: string;
+        };
         /** Result */
         Result: {
             /** Base */
@@ -2926,6 +3287,26 @@ export interface components {
             revision: number;
             /** State */
             state: string;
+        };
+        /** Scenario */
+        Scenario: {
+            funded: components["schemas"]["Exposure"];
+            ideal: components["schemas"]["Exposure"];
+            /** Impacts */
+            impacts: {
+                [key: string]: {
+                    [key: string]: components["schemas"]["Impact"];
+                };
+            };
+            /** Name */
+            name: string;
+            plan: components["schemas"]["Plan"] | null;
+            /** Risk */
+            risk: {
+                [key: string]: string;
+            } | null;
+            /** Turnover */
+            turnover: string;
         };
         /** Screen */
         Screen: {
@@ -3389,6 +3770,16 @@ export interface components {
              */
             start: string;
         };
+        /** TrialProof */
+        TrialProof: {
+            /** At */
+            at: string;
+            /** Digest */
+            digest: string;
+            /** Id */
+            id: string;
+            summary: components["schemas"]["Summary"];
+        };
         /** Upload */
         Upload: {
             /** Csv Text */
@@ -3520,6 +3911,19 @@ export interface components {
             status: string;
             /** Trials */
             trials: components["schemas"]["Row"][];
+        };
+        /** Window */
+        Window: {
+            /** Correlations */
+            correlations: {
+                [key: string]: string | null;
+            };
+            /** Days */
+            days: string[];
+            /** Eligible */
+            eligible: number;
+            /** Gaps */
+            gaps: string[];
         };
         /** Correction */
         app__review__views__Correction: {
@@ -5148,6 +5552,192 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Claim"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listing_v1_recommendations_get: {
+        parameters: {
+            query?: {
+                before?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    responses_v1_recommendations_cohort_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cohort"];
+                };
+            };
+        };
+    };
+    read_v1_recommendations__ident__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ident: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Explanation"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compare_v1_recommendations__ident__compare_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ident: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Options"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Explanation"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    results_v1_recommendations__ident__outcome_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ident: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Outcome"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_v1_recommendations__ident__review_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+                "If-Match": string;
+            };
+            path: {
+                ident: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Confirmation"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ref"];
                 };
             };
             /** @description Validation Error */

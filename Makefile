@@ -114,3 +114,20 @@ analyst-test:
 	$(MAKE) MODE=test DATABASE_URL=$${TEST_DATABASE_URL:-postgresql+psycopg://postgres:local@127.0.0.1:55439/research_test} migrate analyst-pytest
 analyst-pytest:
 	$(API)/pytest -q tests/test_analysts*.py
+
+.PHONY: recommendation recommendation-local recommendation-serve recommendation-verify recommendation-test recommendation-pytest
+recommendation:
+	@export PYTHONPATH="$(CURDIR)/infra/offline"; $(API)/python -m app.recommendations.cli $(or $(STEP),generate)
+recommendation-verify:
+	@export PYTHONPATH="$(CURDIR)/infra/offline"; $(API)/python -m app.recommendations.cli verify
+recommendation-local:
+	bash infra/history.sh recommendation correct
+	bash infra/history.sh recommendation expired
+	bash infra/history.sh recommendation outcomes
+	bash infra/history.sh analyst history
+recommendation-serve: build
+	bash infra/history.sh recommendation "$(SCENARIO)" serve
+recommendation-test:
+	$(MAKE) MODE=test DATABASE_URL=$${TEST_DATABASE_URL:-postgresql+psycopg://postgres:local@127.0.0.1:55439/research_test} migrate recommendation-pytest
+recommendation-pytest:
+	$(API)/pytest -q tests/test_recommendations.py

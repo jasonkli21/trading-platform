@@ -394,6 +394,7 @@ function App() {
     if (p !== page) {
       const url = new URL(location.href);
       url.searchParams.delete("note");
+      url.searchParams.delete("explanation");
       history.replaceState(null, "", url);
     }
     location.hash = p.toLowerCase();
@@ -480,7 +481,7 @@ function App() {
           ))}
         {demo && <Stream page={page} />}
         {demo && <Analysts key={page} page={page} />}
-        {demo && <Review page={page} />}
+        {demo && page !== "Portfolio" && <Review page={page} />}
         {page === "Today" ? (
           demo ? (
             <Paper page={page}>
@@ -499,6 +500,7 @@ function App() {
         ) : (
           <Settings />
         )}
+        {demo && page === "Portfolio" && <Review page={page} />}
       </main>
       {dialogs.map((action, i) => (
         <Modal key={i} action={action} />

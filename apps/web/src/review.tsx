@@ -645,7 +645,9 @@ export function Review({ page }: { page: string }) {
       ) : page === "Research" ? (
         <Research desk={desk} />
       ) : (
-        <Activity desk={desk} />
+        <section id="activity" aria-label="Fictional activity">
+          <Activity desk={desk} />
+        </section>
       )}
     </div>
   );
