@@ -16,7 +16,7 @@ make analyst-serve SCENARIO=history
 
 The local check runs both cases, including synthetic recordings, with no accounts or inference service. The interactive app starts with inference off. In **Research**, compare Meridian Silicon’s original sales decline with the amendment, check the missing peer and open both shipment accounts. In the history scenario, open **Experiments** for the benchmark reversal, insufficient evidence and sealed search. Each launcher retains a private bundle under `.private`.
 
-See the [owner guide](docs/analysts.md), [recovery instructions](docs/operations.md#analyst-companions) and [implementation evidence](docs/phase-8-status.md). External activation remains held.
+The two fixtures support local research and inspection. Recorded simulation exercises the shipment disagreement. The other analyst proposal types are exercised by the offline evaluation. External activation remains held. See the [owner guide](docs/analysts.md), [recovery instructions](docs/operations.md#analyst-companions) and [independent review](docs/phase-8-review.md).
 
 ## Compare fictional strategies in Experiments
 

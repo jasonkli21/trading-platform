@@ -1,5 +1,7 @@
 # Phase 8 implementation handoff
 
+The [independent review](phase-8-review.md) records post-handoff repairs and current gate verdicts. This page preserves implementation-era observations and counts.
+
 **Local fictional workflow passed. External activation remains held.** Start with [the analyst guide](analysts.md). Use `make analyst-local` for the two automated scenarios or `make analyst-serve` and then `make analyst-serve SCENARIO=history` for the owner journeys. Use Ctrl-C between servers. No signup, inference endpoint or downloaded model is involved.
 
 ## Checkout and scope

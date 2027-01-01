@@ -246,17 +246,20 @@ def reserve(db, j, p, negative):
         or not proposals(p)
     ):
         return result("ineligible")
+    at = utc()
+    proof = policy(db)["proof"]
     cached = audit(db, p, negative)
     if cached:
         d = cached["decision"]
         if d["reason"] == "reserved":
             return result("uncertain", cached["provider"])
+        if not extraction.eligible(rec.profile(cached["provider"], proof), at):
+            return result("unavailable", skipped=[cached["provider"] + " · proof unavailable"])
         return d | dict(cached=True)
     skipped = []
-    at = utc()
     for name in ("groq", "cloudflare"):
         req = request(p, name)
-        profile = rec.profile(name, policy(db)["proof"])
+        profile = rec.profile(name, proof)
         if not extraction.eligible(profile, at):
             skipped.append(name + " · proof unavailable")
             continue
@@ -435,12 +438,15 @@ def tick(engine, s):
 
 def availability(db):
     at = utc()
+    current = policy(db)
     lines = []
     for name in ("groq", "cloudflare"):
-        profile = rec.profile(name, policy(db)["proof"])
+        profile = rec.profile(name, current["proof"])
         info = extraction.windows(db, profile, at, "")
         remaining = info["remaining"]
-        if not extraction.eligible(profile, at):
+        if current["rights"].get("model") is not True:
+            reason = "model processing denied"
+        elif not extraction.eligible(profile, at):
             reason = "fixture proof expired or unavailable"
         elif info["retry"] and info["retry"] > at:
             reason = f"cooldown until {info['retry'].isoformat()}"

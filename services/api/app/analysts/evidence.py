@@ -18,18 +18,40 @@ def inventory(db, cutoff: datetime):
     )
 
 
+def verify_finding_chain(db, row):
+    """A retained finding depends on its own revision prefix."""
+    previous = None
+    chain = db.all(
+        """select * from review_event where kind='investigate' and name=:n and rev<=:r
+        order by rev""",
+        n=row["name"],
+        r=row["rev"],
+    )
+    for revision, event in enumerate(chain, 1):
+        need(
+            event["rev"] == revision
+            and event["digest"]
+            == digest(
+                [event["kind"], event["name"], revision, event["at"], event["body"], previous]
+            ),
+            "Review history changed",
+        )
+        previous = event["digest"]
+    need(previous == row["digest"], "Finding history missing")
+
+
 def weekly(db, revision: int, rights: dict, settings):
     need(
         all(rights.get(k) is True for k in ("store", "process", "display")),
         "Private evidence unavailable",
     )
-    history.verify_history(db)
     rows = inventory(db, history.now(db))
     row = next((r for r in rows if r["rev"] == revision), None)
     if row is None:
         raise Denied("Finding unavailable")
     boundary = max(row["at"], row["confirmed"])
     need(any(r["digest"] == row["digest"] for r in inventory(db, boundary)), "Not confirmed")
+    verify_finding_chain(db, row)
     body = row["body"]
     p = body["inputs"]
     spec = p["spec"]
@@ -64,6 +86,23 @@ def weekly(db, revision: int, rights: dict, settings):
                 **{k: v for k, v in r.items() if k != "url"},
             )
         )
+    # Retained citations include failed checks. Their presence does not make them
+    # eligible for a comparison (for example when a filing has expired).
+    comparisons = {spec["focal"]["cik"]: out["change"]}
+    for peer in spec["peers"]:
+        results = [entry["change"] for entry in out["peers"] if entry["name"] == peer["name"]]
+        comparisons[peer["cik"]] = results[0] if len(results) == 1 else None
+    for issuer, expected in comparisons.items():
+        issuer_items = [x for x in cites if x["source"] == "sec:" + issuer]
+        if expected is None:
+            for item in issuer_items:
+                item["comparison_unavailable"] = True
+        else:
+            need(
+                sales(issuer_items, "company" if issuer == spec["focal"]["cik"] else "peer")
+                == D(expected),
+                "Retained comparison changed",
+            )
     need(
         len({x["accession"] for x in cites}) <= 8
         and len(cites) <= 32
@@ -111,7 +150,9 @@ def sales(items: list[dict], role="company"):
         [x for x in items if x["role"] == role and x["kind"] == "fact"], key=lambda x: x["period"]
     )
     if len(pair) != 2 or any(
-        x.get("scale") != 1 or x.get("kind") != "fact" for x in items if x["role"] == role
+        x.get("scale") != 1 or x.get("kind") != "fact" or x.get("comparison_unavailable")
+        for x in items
+        if x["role"] == role
     ):
         return None
     b, a = pair
@@ -161,7 +202,10 @@ def changes(db, p, settings):
     previous = p["parent"]
     if not previous:
         return "Original finding. Recheck sales when an amendment arrives."
-    r = db.one("select rev from review_event where kind='investigate' and digest=:p", p=previous)
+    r = db.one(
+        "select rev from review_event where kind='investigate' and name='suppliers' and digest=:p",
+        p=previous,
+    )
     need(r, "Prior finding missing")
     old = weekly(db, r["rev"], p["rights"], settings)
     if old["scope"] != p["scope"]:

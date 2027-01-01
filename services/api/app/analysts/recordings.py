@@ -151,14 +151,20 @@ def envelope(provider, text):
 def parse(req: Request, raw: bytes, allowed: list[dict]):
     data = decode(raw)
     need(type(data) is dict)
+    has_usage = "usage" in data
     usage = data.pop("usage", None)
     need(
-        usage is None
+        not has_usage
         or (
             req.provider == "groq"
-            and type(usage) is dict
-            and set(usage) <= {"total_tokens"}
-            and type(usage.get("total_tokens")) in (int, type(None))
+            and (
+                usage is None
+                or (
+                    type(usage) is dict
+                    and set(usage) <= {"total_tokens"}
+                    and type(usage.get("total_tokens")) in (int, type(None))
+                )
+            )
         ),
         "Unexpected usage fields",
     )

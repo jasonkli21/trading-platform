@@ -53,6 +53,17 @@ test("follow a correction and recover a local run", async ({ page }) => {
     .click();
   await expect(panel.locator("h2")).toContainText("Cause unresolved");
   await expect(panel).toContainText("Next review");
+  const customer = panel
+    .getByRole("button", { name: "customer", exact: true })
+    .first();
+  await customer.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog")).toContainText(
+    "No supply interruption delayed shipments.",
+  );
+  await expect(page.getByRole("dialog")).toContainText("characters 3–44");
+  await page.keyboard.press("Escape");
+  await expect(customer).toBeFocused();
   await panel
     .getByText(/Revision 2 · simulation/)
     .nth(1)
@@ -67,6 +78,16 @@ test("follow a correction and recover a local run", async ({ page }) => {
   const previous = (
     await (await page.request.get("/v1/analysts")).json()
   ).boundaries.at(-1);
+  // Persist the queue command and lose its response before the browser receives it.
+  await page.route(
+    "**/v1/analysts",
+    async (route) => {
+      const result = await route.fetch();
+      expect(result.ok()).toBeTruthy();
+      await route.abort();
+    },
+    { times: 1 },
+  );
   await panel.getByText("Confirm analysis").click();
   await expect(panel.getByText("Cancel analysis")).toBeVisible();
   const stale = await page.request.post("/v1/analysts", {
@@ -86,6 +107,8 @@ test("follow a correction and recover a local run", async ({ page }) => {
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBeTruthy();
+  await page.goto("/?note=2147483647#research");
+  await expect(panel.getByRole("alert")).toContainText("Unknown analysis");
 });
 test("inspect the frozen comparison", async ({ page }) => {
   test.setTimeout(360000);

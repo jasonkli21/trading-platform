@@ -20,9 +20,12 @@ def company(items: list[dict]):
     pair = [r for r in items if r["role"] == "company"]
     value = sales(pair)
     if value is None:
-        return observation(
-            "company", "Sales unavailable. Check the prior quarter a year earlier.", pair
+        check = (
+            "Check the retained filing status."
+            if any(r.get("comparison_unavailable") for r in pair)
+            else "Check the prior quarter a year earlier."
         )
+        return observation("company", "Sales unavailable. " + check, pair)
     return observation(
         "company",
         f"Q2 sales {value:+.2f}% year over year · verified filing.",
@@ -72,7 +75,15 @@ def news(items: list[dict]):
             "conflict",
             "shipment_disclosure",
         )
-    return observation("news", "Independent response missing. Cause unresolved.", valid)
+    text = "Independent response missing. Cause unresolved."
+    if valid:
+        account = (
+            "The supplier reports a shipment delay."
+            if valid[0]["role"] == "supplier"
+            else "The customer disputes a shipment delay."
+        )
+        text = account + " " + text
+    return observation("news", text, valid)
 
 
 def analyze(packet: dict):
@@ -125,8 +136,16 @@ def thesis(items: list[dict], peers: list[dict]):
 def macro(rows: list[dict], day):
     from ..history.reader import macro as metrics
 
-    selected = {(r["entity"], "macro", r["day"]): r for r in rows if r["day"] <= day}
-    spread = metrics(selected, day).get("slope_bp")
+    tenors = ("10Y", "2Y")
+    candidates = [r for r in rows if r["day"] <= day and r["entity"] in tenors]
+    selected = {(r["entity"], "macro", r["day"]): r for r in candidates}
+    spread = metrics(selected, day).get("slope_bp") if len(selected) == len(candidates) else None
     if spread is None:
-        return observation("macro", "Spread unavailable. Check vintage, period and units.", rows)
-    return observation("macro", f"10Y less 2Y {spread:+.2f} bp.", rows, "spread", "vintage")
+        return observation(
+            "macro", "Spread unavailable. Check vintage, period and units.", candidates
+        )
+    operands = [
+        max((r for r in candidates if r["entity"] == tenor), key=lambda r: r["day"])
+        for tenor in tenors
+    ]
+    return observation("macro", f"10Y less 2Y {spread:+.2f} bp.", operands, "spread", "vintage")

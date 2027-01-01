@@ -32,7 +32,7 @@ def evaluate():
     for name, cases in CASES.items():
         for mode in ("off", "recorded"):
             counts = dict.fromkeys(
-                "attempted eligible dispatched cached accepted rejected abstained fallback missed unsafe citations numeric caveats visible scored applicable required_abstentions withheld".split(),
+                "attempted eligible dispatched decoded cached accepted rejected abstained fallback missed unsafe citations numeric caveats visible scored applicable required_abstentions withheld".split(),
                 0,
             )
             for i, (rows, predicate, refs, check) in enumerate(cases):
@@ -53,8 +53,8 @@ def evaluate():
                     if predicate == "abstain":
                         answer = {"abstain": True}
                     raw = encode(rec.envelope(req.provider, encode(answer))).encode()
-                    counts["dispatched"] += 1
                     reason, proposal, _ = rec.parse(req, raw, [card["proposal"]])
+                    counts["decoded"] += 1
                     counts["accepted"] += int(bool(proposal))
                     counts["rejected"] += int(reason == "unsupported")
                     counts["abstained"] += int(reason == "abstained")

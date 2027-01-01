@@ -391,6 +391,11 @@ function App() {
       </main>
     );
   const go = (p: string) => {
+    if (p !== page) {
+      const url = new URL(location.href);
+      url.searchParams.delete("note");
+      history.replaceState(null, "", url);
+    }
     location.hash = p.toLowerCase();
   };
   const demo = data.mode !== "connected";
@@ -474,7 +479,7 @@ function App() {
             </p>
           ))}
         {demo && <Stream page={page} />}
-        {demo && <Analysts page={page} />}
+        {demo && <Analysts key={page} page={page} />}
         {demo && <Review page={page} />}
         {page === "Today" ? (
           demo ? (

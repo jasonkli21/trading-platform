@@ -61,7 +61,6 @@ function Historical({ id }: { id: number }) {
   );
   const { open } = useApp();
   if (!n) return <Loading error={error} />;
-  const fixed = n.proofs.find((x) => x.name === "fixed")!;
   return (
     <>
       <h2>
@@ -105,21 +104,7 @@ function Historical({ id }: { id: number }) {
             onClick={() =>
               open({
                 title: "Rotation vs " + x.path,
-                content: (
-                  <div className="analyst">
-                    <p>
-                      Net return fractions · rotation {n.net} · {x.path} {x.net}
-                    </p>
-                    <p>
-                      Difference {x.pp} percentage points · {x.blocks} blocked
-                    </p>
-                    <p>
-                      {n.bp} bp · delay {n.delay} · summary.cells[0].paths
-                    </p>
-                    Study {fixed.id}
-                    <p>Artifact {fixed.artifact}</p>
-                  </div>
-                ),
+                content: <BenchmarkEvidence note={id} path={x.path} />,
               })
             }
           >
@@ -141,7 +126,7 @@ function Historical({ id }: { id: number }) {
           onClick={() =>
             open({
               title: "Frozen decision",
-              content: <Trace id={fixed.id} day={n.blocked.day} />,
+              content: <BlockedEvidence note={id} />,
             })
           }
         >
@@ -187,6 +172,46 @@ function Historical({ id }: { id: number }) {
     </>
   );
 }
+
+function BenchmarkEvidence({ note, path }: { note: number; path: string }) {
+  const { data, error } = useRemote<S["StudyNote"]>(
+    "analysts/" + note + "/study",
+  );
+  if (!data) return <Loading error={error} />;
+  const control = data.controls.find((row) => row.path === path);
+  const fixed = data.proofs.find((row) => row.name === "fixed");
+  if (!control || !fixed)
+    return <Loading error="Benchmark evidence unavailable." />;
+  return (
+    <div className="analyst">
+      <p>
+        Net return fractions · rotation {data.net} · {path} {control.net}
+      </p>
+      <p>
+        Difference {control.pp} percentage points · {control.blocks} blocked
+      </p>
+      <p>
+        {data.bp} bp · delay {data.delay} · summary.cells[0].paths
+      </p>
+      Study {fixed.id}
+      <p>Artifact {fixed.artifact}</p>
+    </div>
+  );
+}
+
+function BlockedEvidence({ note }: { note: number }) {
+  const { data, error } = useRemote<S["StudyNote"]>(
+    "analysts/" + note + "/study",
+  );
+  if (!data) return <Loading error={error} />;
+  const fixed = data.proofs.find((row) => row.name === "fixed");
+  return fixed ? (
+    <Trace id={fixed.id} day={data.blocked.day} />
+  ) : (
+    <Loading error="Decision evidence unavailable." />
+  );
+}
+
 function Trace({ id, day }: { id: string; day: string }) {
   const { data, error } = useRemote<{
     evidence: {
@@ -262,12 +287,15 @@ export function Analysts({ page }: { page: string }) {
   }
   if (!d && error === "Isolated analyst workspace required") return null;
   if (!d) return error ? <p role="alert">{error}</p> : null;
-  const notes = d.runs.filter((j) => j.state === "published");
+  const notes = d.runs.filter((j) => j.state === "published" && j.revision);
   const active = d.runs.find((j) => ["queued", "running"].includes(j.state));
-  const h = notes.find((j) => !j.revision);
-  const n = notes.find((j) => j.id === selected) ?? notes[0];
-  const cut =
-    d.boundaries.find((x) => x.revision === rev) ?? d.boundaries.at(-1);
+  const h = d.runs.find((j) => j.state === "published" && !j.revision);
+  const historicalId = page === "Experiments" ? selected || h?.id : undefined;
+  const n =
+    notes.find((j) => j.id === selected) ?? (selected ? undefined : notes[0]);
+  const weeklyId = selected || n?.id;
+  const latestBoundary = d.boundaries.at(-1);
+  const cut = d.boundaries.find((x) => x.revision === rev) ?? latestBoundary;
   if (page === "Settings")
     return (
       <details className="card pad analyst">
@@ -289,7 +317,7 @@ export function Analysts({ page }: { page: string }) {
         ))}
       </details>
     );
-  if (!h && !cut) return null;
+  if (!historicalId && !cut && !weeklyId) return null;
   if (page === "Today" && !h)
     return (
       <p>
@@ -299,7 +327,8 @@ export function Analysts({ page }: { page: string }) {
         </a>
       </p>
     );
-  if (page !== "Research" && !(page === "Experiments" && h)) return null;
+  if (!historicalId && page !== "Research") return null;
+  if (!historicalId && !cut && !weeklyId) return null;
   return (
     <section
       id="analysis"
@@ -307,10 +336,11 @@ export function Analysts({ page }: { page: string }) {
       aria-label="Research companion"
     >
       <div className="label">
-        Fictional research · {h ? "Benchmark review" : "Supplier sales"}
+        Fictional research ·{" "}
+        {historicalId ? "Benchmark review" : "Supplier sales"}
       </div>
-      {h ? (
-        <Historical id={h.id} />
+      {historicalId ? (
+        <Historical key={historicalId} id={historicalId} />
       ) : (
         <>
           <div className="controls">
@@ -333,11 +363,11 @@ export function Analysts({ page }: { page: string }) {
                 </button>
               ))}
           </div>
-          {n && n.revision < d.boundaries.at(-1)!.revision && (
+          {n && latestBoundary && n.revision < latestBoundary.revision && (
             <p>Earlier evidence · a later finding is available.</p>
           )}
-          {n ? (
-            <Weekly key={n.id} id={n.id} />
+          {weeklyId ? (
+            <Weekly key={weeklyId} id={weeklyId} />
           ) : (
             <p>No notes yet. Preview the confirmed evidence below.</p>
           )}
@@ -361,6 +391,11 @@ export function Analysts({ page }: { page: string }) {
               >
                 Cancel analysis
               </button>
+              {active.state === "running" && !active.expired && (
+                <button disabled={busy} onClick={() => refresh((v) => v + 1)}>
+                  Refresh run status
+                </button>
+              )}
             </div>
           ) : (
             cut && (

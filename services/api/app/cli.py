@@ -5,6 +5,7 @@ import time
 from .core import DB, ROOT, Settings, clock, database, encode
 from .delivery import mailer
 from .demo import STAGES, seed
+from .integrations.policy import Denied
 from .providers import Fault, Live
 from .reporting import replay
 from .research import validate
@@ -308,4 +309,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Denied as exc:
+        raise SystemExit(str(exc)) from None

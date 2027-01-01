@@ -22,10 +22,11 @@ def verify(db, s, studies_verified=False):
                 else historical.read(db, s, j["id"], not studies_verified)
             )
             results.append(digest(b))
-    for a in db.all("select job from analyst_attempt"):
+    for a in db.all("select key,job from analyst_attempt"):
         job = svc.job(db, a["job"])
+        attempt = svc.audit(db, svc.packet(db, job["revision"]), job["mode"] == "reject")
         need(
-            svc.audit(db, svc.packet(db, job["revision"]), job["mode"] == "reject"),
+            attempt and attempt["key"] == a["key"] and attempt["job"] == a["job"],
             "Attempt changed",
         )
     return results
@@ -81,7 +82,8 @@ def main():
     after = counters(e, s)
     print(encode(dict(before=before, after=after)))
     need(
-        before["providers"] == after["providers"] and (args.recorded or before == after),
+        before["providers"] == after["providers"]
+        and (args.recorded or args.action == "tick" or before == after),
         "Unexpected usage",
     )
 
