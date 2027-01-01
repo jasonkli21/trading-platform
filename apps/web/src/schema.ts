@@ -141,6 +141,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/analysts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Status */
+        get: operations["status_v1_analysts_get"];
+        put?: never;
+        /** Execute */
+        post: operations["execute_v1_analysts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/analysts/link/{ref}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Companion */
+        get: operations["companion_v1_analysts_link__ref__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/analysts/{ident}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Note */
+        get: operations["note_v1_analysts__ident__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/analysts/{ident}/study": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Study Note */
+        get: operations["study_note_v1_analysts__ident__study_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/analysts/{ident}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Verify Note */
+        get: operations["verify_note_v1_analysts__ident__verify_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/coverage": {
         parameters: {
             query?: never;
@@ -1127,6 +1213,46 @@ export interface components {
             /** Symbols */
             symbols: string[];
         };
+        /** AnalysisAction */
+        AnalysisAction: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "queue" | "cancel" | "run";
+            /** Id */
+            id: number;
+            /**
+             * Mode
+             * @default off
+             * @enum {string}
+             */
+            mode: "off" | "recorded" | "reject";
+        };
+        /** AnalystStatus */
+        AnalystStatus: {
+            /** Boundaries */
+            boundaries: components["schemas"]["Boundary"][];
+            /**
+             * External
+             * @default 0
+             */
+            external: number;
+            /** Gates */
+            gates: {
+                [key: string]: string;
+            };
+            /** Paused */
+            paused: boolean;
+            /** Profile */
+            profile: string;
+            /** Reserved */
+            reserved: number;
+            /** Routes */
+            routes: string[];
+            /** Runs */
+            runs: components["schemas"]["RunInfo"][];
+        };
         /** Artifact */
         Artifact: {
             /** Coverage */
@@ -1232,6 +1358,17 @@ export interface components {
             /** Rows */
             rows: components["schemas"]["Row"][];
         };
+        /** Benchmark */
+        Benchmark: {
+            /** Blocks */
+            blocks: number;
+            /** Net */
+            net: string;
+            /** Path */
+            path: string;
+            /** Pp */
+            pp: string;
+        };
         /** Body */
         Body: {
             /** Delta */
@@ -1274,6 +1411,23 @@ export interface components {
             };
             result: components["schemas"]["Balance"];
             spec: components["schemas"]["Row"];
+        };
+        /** Boundary */
+        Boundary: {
+            /** Cutoff */
+            cutoff: string;
+            /** Documents */
+            documents: number;
+            /** Preview */
+            preview: string;
+            /** Question */
+            question: number;
+            /** Remaining */
+            remaining: number;
+            /** Revision */
+            revision: number;
+            /** Summary */
+            summary: string;
         };
         /** Calculation */
         Calculation: {
@@ -1661,6 +1815,33 @@ export interface components {
             /** Verified */
             verified: string | null;
         };
+        /** EvidenceField */
+        EvidenceField: {
+            /** Accession */
+            accession: string;
+            /** Hash */
+            hash: string;
+            /** Issuer */
+            issuer: string;
+            /** Locator */
+            locator: string;
+            /** Period */
+            period: string;
+            /** Published */
+            published: string;
+            /** Quote */
+            quote?: string | null;
+            /** Ref */
+            ref: string;
+            /** Role */
+            role: string;
+            /** Source */
+            source: string;
+            /** Value */
+            value?: string | null;
+            /** Visible */
+            visible: string;
+        };
         /** Execution */
         Execution: {
             /** Asset */
@@ -1856,6 +2037,19 @@ export interface components {
             /** Id */
             id: string;
         };
+        /** HistoryPoint */
+        HistoryPoint: {
+            /** Cutoff */
+            cutoff: string;
+            /** Field */
+            field: string;
+            /** Refs */
+            refs: {
+                [key: string]: string;
+            }[];
+            /** Text */
+            text: string;
+        };
         /** HistoryView */
         HistoryView: {
             /** Eligible */
@@ -2049,6 +2243,29 @@ export interface components {
         Note: {
             /** Text */
             text: string;
+        };
+        /** NoteView */
+        NoteView: {
+            /** Cards */
+            cards: components["schemas"]["Statement"][];
+            /** Change */
+            change: string;
+            /** Checks */
+            checks: string[];
+            /** Cutoff */
+            cutoff: string;
+            /** Decision */
+            decision: string;
+            /** Due */
+            due: string;
+            /** Gaps */
+            gaps: string[];
+            /** Generated */
+            generated: string;
+            /** Items */
+            items: components["schemas"]["EvidenceField"][];
+            /** Status */
+            status: string;
         };
         /** Page */
         Page: {
@@ -2695,6 +2912,21 @@ export interface components {
             state: string;
             summary: components["schemas"]["Summary"] | null;
         };
+        /** RunInfo */
+        RunInfo: {
+            /** Expired */
+            expired: boolean | null;
+            /** Id */
+            id: number;
+            /** Mode */
+            mode: string;
+            /** Preview */
+            preview: string;
+            /** Revision */
+            revision: number;
+            /** State */
+            state: string;
+        };
         /** Screen */
         Screen: {
             /** Basis */
@@ -2854,6 +3086,15 @@ export interface components {
             /** Rev */
             rev: number;
         };
+        /** Statement */
+        Statement: {
+            /** Analyst */
+            analyst: string;
+            /** Refs */
+            refs: string[];
+            /** Text */
+            text: string;
+        };
         /** Status */
         Status: {
             /** Age Seconds */
@@ -2973,6 +3214,37 @@ export interface components {
             };
             /** Verdict */
             verdict: string | null;
+        };
+        /** StudyNote */
+        StudyNote: {
+            /** Blocked */
+            blocked: {
+                [key: string]: string;
+            };
+            /** Bp */
+            bp: number;
+            /** Changes */
+            changes: number;
+            /** Controls */
+            controls: components["schemas"]["Benchmark"][];
+            /** Coverage */
+            coverage: string;
+            /** Delay */
+            delay: number;
+            /** Generated */
+            generated: string;
+            /** History */
+            history: components["schemas"]["HistoryPoint"][];
+            /** Net */
+            net: string;
+            /** Paired */
+            paired: number;
+            /** Proofs */
+            proofs: {
+                [key: string]: string;
+            }[];
+            /** Snapshot */
+            snapshot: string;
         };
         /** Summary */
         Summary: {
@@ -3553,6 +3825,197 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    status_v1_analysts_get: {
+        parameters: {
+            query?: {
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalystStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    execute_v1_analysts_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnalysisAction"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    companion_v1_analysts_link__ref__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    note_v1_analysts__ident__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ident: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    study_note_v1_analysts__ident__study_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ident: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudyNote"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    verify_note_v1_analysts__ident__verify_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ident: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": boolean;
                 };
             };
             /** @description Validation Error */

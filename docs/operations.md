@@ -48,7 +48,7 @@ Stop all writers before backup. Archive the complete source including untracked 
 
 ## Offline provider workflow
 
-**Use schema 010 and a dedicated fictional workspace. All external dispatch remains held.** The [quick start](../README.md#try-the-offline-provider-workflow) uses the normal locked dependencies plus websockets and PyArrow. Use a private workstation with local PostgreSQL 16 and external networking disabled after installation. No provider credentials are read for requests. Local peers bind to 127.0.0.1 on ephemeral ports and use only fake credentials.
+**Use schema 011 and a dedicated fictional workspace. All external dispatch remains held.** The [quick start](../README.md#try-the-offline-provider-workflow) uses the normal locked dependencies plus websockets and PyArrow. Use a private workstation with local PostgreSQL 16 and external networking disabled after installation. No provider credentials are read for requests. Local peers bind to 127.0.0.1 on ephemeral ports and use only fake credentials.
 
 - `make provider-doctor` emits a configuration-only JSON report. No SQL, file changes or probes. Settings → Provider readiness and `(cd services/api && .venv/bin/python -m app.integrations.cli doctor --workspace)` add read-only local SQL health. Presence refers to that process. An unchecked operation has no live evidence. Local success describes a prior check. Cache age is measured from receipt. A stream handshake does not imply continuing coverage.
 - `make provider-local` starts a fresh native cluster using a generated local password, creates provider_demo, migrates, compares the demo and verification JSON, then stops its server. Each private bundle contains the database, local password, objects, server log and both JSON files. Protect and archive the entire directory. A new run creates another bundle. For a persistent interactive session use the dedicated Compose commands in README.
@@ -84,7 +84,7 @@ HTTP uses a four-second socket timeout, a 12-second read deadline, identity enco
 
 ### Daily file contract v1
 
-Use an unseeded local demo database migrated to 010 with a separate absolute OBJECTS root. Keep PAPER enabled. Generate equivalent valid files, invalid examples and a manifest. This example uses CSV. Repeat with daily.json and daily.parquet, previewing each file separately.
+Use an unseeded local demo database migrated to 011 with a separate absolute OBJECTS root. Keep PAPER enabled. Generate equivalent valid files, invalid examples and a manifest. This example uses CSV. Repeat with daily.json and daily.parquet, previewing each file separately.
 
 ```sh
 make provider-examples
@@ -319,7 +319,7 @@ The [container](../Dockerfile) serves the built client and API from one origin. 
 
 ## Local immediate alerts
 
-**Engineering exception for fictional practice only.** Migration 006 adds an isolated stream journal. **Use 010 for the current build** for the policy visibility boundary and use the [reviewed working tree](phase-4-review.md). No collector starts at API startup. No provider secrets, hosted flags, internet, mail, push, broker, inference or extra service are needed. Use a private machine and loopback Postgres. Keep external egress disabled and leave `HOSTED`, `K_SERVICE`, `ROLE`, mail and provider settings unset. No flag or account entitlement enables a live stream. Use `MODE=demo` and a separate, empty database ending in `_demo` with an absolute private `OBJECTS` directory. The CLI refuses stream scenarios in test and connected mode. The backend tests alone create isolated test fixtures.
+**Engineering exception for fictional practice only.** Migration 006 adds an isolated stream journal. **Use 011 for the current build** for the policy visibility boundary and use the [reviewed working tree](phase-4-review.md). No collector starts at API startup. No provider secrets, hosted flags, internet, mail, push, broker, inference or extra service are needed. Use a private machine and loopback Postgres. Keep external egress disabled and leave `HOSTED`, `K_SERVICE`, `ROLE`, mail and provider settings unset. No flag or account entitlement enables a live stream. Use `MODE=demo` and a separate, empty database ending in `_demo` with an absolute private `OBJECTS` directory. The CLI refuses stream scenarios in test and connected mode. The backend tests alone create isolated test fixtures.
 
 ### Install or upgrade
 
@@ -399,3 +399,30 @@ PGOPTIONS='-c default_transaction_read_only=on' make strategy-verify
 - Use `strategy_cli cancel --id "$ID" --version "$REV"` on registered or running work. To record a conclusion substitute rejected, suspended or retired and add `--reason "Incomplete coverage"`. These actions end work on that version. Fork via a new preview with a changed rule and the original ID in parent. Replaying the parent remains available. A stale preview needs a fresh preview. A full queue requires completing or cancelling queued work. At the study limit preserve the workspace and start a separate archive generation.
 - Set PAPER=off on all processes and restart to pause new commands. Read-only verification and inspection remain available. To verify one study use `strategy_cli verify --id "$ID"`. An unavailable object, changed engine or expired permission stops replay. Never repair from a provider. Restore matching evidence and source and recheck rights. Use the normal offline quarantine only with workers stopped.
 - Before upgrading a populated 009 workspace, stop writers, save the database, private files, complete source and lockfiles together. On a copy compare `make history-verify` before and after `make migrate`. Version 010 adds scope, study and attempt tables. For the local restore drill run `LOCAL_PORT="$PGPORT" RESTORE_SOURCE=history_demo make restore` with the same PGUSER, PGPASSWORD and OBJECTS. Roll back by restoring the original 009 dump and files with the archived 009 source. Never downgrade in place. Demo reset also clears studies.
+
+## Analyst companions
+
+Migration 011 adds database-only records. Stop writers, archive the 010 database, private objects, exact source and both lockfiles, and migrate a copy. Run `PAPER=off PGOPTIONS="-c default_transaction_read_only=on" make verify` with matching objects before admitting a writer. Build the matching client. Use a separate private loopback database per scenario. Never expose the local API through a proxy.
+
+For one-shot checks use `make analyst-local`. For interactive use see the [guide](analysts.md). Keep egress denied after setup. The launcher's Python audit hook limits socket connection and resolution to loopback. This is a process guard. Keep the machine firewall active. Only the existing history fixture preparation uses scripted loopback data peers.
+
+For an existing disposable weekly workspace use the environment in [Isolated weekly review](#isolated-weekly-review), with weekly_demo or review_demo. Keep ROLE unset. From a fresh database run the following commands.
+
+```sh
+make investigation-demo STEP=original
+make analyst-tick
+make investigation-demo STEP=amended
+make analyst-tick
+make analyst-tick
+make analyst-demo ARGS=--recorded
+PAPER=off PGOPTIONS="-c default_transaction_read_only=on" make analyst-verify
+make restore
+```
+
+The first two ticks consume different confirmed findings. Repeating a tick without another revision adds no note. A due review uses the existing `make investigation-tick` before `make analyst-tick`. Edits, pause and resume stay in Research. A new explicit demo publishes a new version. Omit ARGS to stay deterministic. Never use this procedure to clear or change an active workspace.
+
+In the separate history_demo environment run `make migrate history-demo strategy-demo` once on empty storage, then `make analyst-demo analyst-verify`. Preserve all four reviewed studies and their objects. Use `make analyst-eval` for standalone scoring and `TEST_DATABASE_URL=… make analyst-test` only on a disposable test database. Browser tests reset research_browser_demo.
+
+Keep PAPER off during recovery. A lost command response can be recovered from the job list. A queued job is cancellable. After 30 seconds a stalled claim can be reclaimed by a tick with writes enabled. If the inputs changed, cancel and preview again. Never delete an uncertain reservation. Proof older than the 24-hour fixture window blocks new simulations. Use a fresh isolated run to demonstrate new recordings. Current display or processing denial blocks replay. Resolve authorization separately. Never substitute a newer source.
+
+For damaged data stop writers, preserve the newer archive and restore the matched database and object tree into unused private destinations. Verify with the matching reader and lockfiles. Set RESTORE_SOURCE to the source database, LOCAL_PORT to the cluster port and OBJECTS to its private directory for `make restore`. Its temporary restore database is verify-only. For rollback use the pre-upgrade 010 dump, objects and matching b25db44 source. No downgrade or signature rewriting is supported.

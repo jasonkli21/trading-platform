@@ -2,6 +2,22 @@
 
 A private research inbox and paper decision journal for one owner. Follow an amended filing, challenge it against peers and contrary accounts, then reconcile fictional activity with the paper paths.
 
+## Follow a research question
+
+Phase 8 uses fictional evidence only. Use Python 3.12 via uv, Node 24, pnpm 11.25.0, Make and PostgreSQL 16 tools on PATH as a regular user.
+
+```sh
+make setup
+make analyst-local
+make analyst-serve
+# After Ctrl-C, use a separate workspace
+make analyst-serve SCENARIO=history
+```
+
+The local check runs both cases, including synthetic recordings, with no accounts or inference service. The interactive app starts with inference off. In **Research**, compare Meridian Silicon’s original sales decline with the amendment, check the missing peer and open both shipment accounts. In the history scenario, open **Experiments** for the benchmark reversal, insufficient evidence and sealed search. Each launcher retains a private bundle under `.private`.
+
+See the [owner guide](docs/analysts.md), [recovery instructions](docs/operations.md#analyst-companions) and [implementation evidence](docs/phase-8-status.md). External activation remains held.
+
 ## Compare fictional strategies in Experiments
 
 Phase 7 adds local strategy research on the frozen Phase 6 history. Use Python 3.12 via uv, Node 24, pnpm 11.25.0, Make and native PostgreSQL 16 tools on PATH as a regular user. Dependency installation can require network access. The walkthrough uses only loopback afterward, with no keys, accounts or incremental service charges.
@@ -18,7 +34,7 @@ For the interactive walkthrough run `make strategy-serve` instead of `make strat
 3. Select **rotation · search**. Every window missed the complete-coverage threshold in 2024 H1. This search left 2025 sealed. The other studies use the known fixture for exploration. None establishes investment performance.
 4. **Fork version**, change a setting, preview, confirm and run. Use **Verify replay** to reproduce a completed study, including after recording rejection. The original monthly trials remain below Strategy research.
 
-Use migration 010 with the matching source and private objects. Local use is limited to fictional research. See the [strategy conventions and worked example](docs/strategies.md), [persistent workflow and recovery](docs/operations.md#strategy-research), [Phase 7 plan](docs/TRADING_PHASE_7_IMPLEMENTATION.md) and [independent review and gate verdicts](docs/phase-7-review.md).
+Use migration 011 with the matching source and private objects. Local use is limited to fictional research. See the [strategy conventions and worked example](docs/strategies.md), [persistent workflow and recovery](docs/operations.md#strategy-research), [Phase 7 plan](docs/TRADING_PHASE_7_IMPLEMENTATION.md) and [independent review and gate verdicts](docs/phase-7-review.md).
 
 ## Explore a historical decision
 
@@ -43,7 +59,7 @@ make provider-doctor
 make provider-local
 ```
 
-The doctor prints JSON without contacting a database or provider. Missing credentials are expected. The last command starts a new private PostgreSQL cluster on loopback, migrates to 010, runs the real clients against temporary local peers, compares the result with read-only replay and stops the cluster. Each run retains its own private bundle under `.private`. Dependency installation may require internet access. The walkthrough needs only loopback and incurs $0 in provider charges.
+The doctor prints JSON without contacting a database or provider. Missing credentials are expected. The last command starts a new private PostgreSQL cluster on loopback, migrates to 011, runs the real clients against temporary local peers, compares the result with read-only replay and stops the cluster. Each run retains its own private bundle under `.private`. Dependency installation may require internet access. The walkthrough needs only loopback and incurs $0 in provider charges.
 
 Look for −10% → pending → +2% revenue, raw $100 → $51 and adjusted $50 → $51, one −2% alert followed by its withdrawal, one repaired interval, January values 3.1 and 2.9, and three file formats sharing one dataset digest. The simulated feed stops after verification. Real publication times and intervening market revisions remain unknown.
 
@@ -63,7 +79,7 @@ Open [Settings](http://127.0.0.1:8000/#settings) and expand **Provider readiness
 
 **Before upgrading** stop all writers and preserve a complete source, lockfile, database and private object backup. The new lockfile changes paper identity. Replay existing 007 paper and review histories with their matching build. Start new studies in separate workspaces.
 
-**Phase 3 is isolated practice only.** See the [independent review](docs/phase-3-review.md), [implementation handoff](docs/phase-3-status.md) and [M2 release hold](docs/phase-2-review.md). Migrate a copy to 010 with a matched backup before restarting the API and workers. Preserve existing 005 review histories with their original code and lockfile. Start the hardened walkthrough in a fresh workspace. Connected and hosted servers omit the paper and review APIs. Real accounts, external inference, real broker sessions and strategy activation remain held.
+**Phase 3 is isolated practice only.** See the [independent review](docs/phase-3-review.md), [implementation handoff](docs/phase-3-status.md) and [M2 release hold](docs/phase-2-review.md). Migrate a copy to 011 with a matched backup before restarting the API and workers. Preserve existing 005 review histories with their original code and lockfile. Start the hardened walkthrough in a fresh workspace. Connected and hosted servers omit the paper and review APIs. Real accounts, external inference, real broker sessions and strategy activation remain held.
 
 ## Try a simulated alert
 

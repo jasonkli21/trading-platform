@@ -99,3 +99,18 @@ strategy-test:
 	$(MAKE) MODE=test DATABASE_URL=$${TEST_DATABASE_URL:-postgresql+psycopg://postgres:local@127.0.0.1:55439/research_test} migrate strategy-pytest
 strategy-pytest:
 	$(API)/pytest -q tests/test_strateg*.py
+
+.PHONY: analyst-local analyst-serve analyst-demo analyst-tick analyst-verify analyst-eval analyst-test analyst-pytest
+SCENARIO ?= weekly
+analyst-local:
+	bash infra/history.sh analyst weekly recorded
+	bash infra/history.sh analyst history
+	$(MAKE) analyst-eval
+analyst-serve: build
+	bash infra/history.sh analyst "$(SCENARIO)" serve
+analyst-demo analyst-tick analyst-verify analyst-eval:
+	@export PYTHONPATH="$(CURDIR)/infra/offline"; $(API)/python -m app.analysts.cli $(subst analyst-,,$@) $(ARGS)
+analyst-test:
+	$(MAKE) MODE=test DATABASE_URL=$${TEST_DATABASE_URL:-postgresql+psycopg://postgres:local@127.0.0.1:55439/research_test} migrate analyst-pytest
+analyst-pytest:
+	$(API)/pytest -q tests/test_analysts*.py

@@ -27,7 +27,7 @@ export async function request<T>(
   path: string,
   method = "GET",
   body?: unknown,
-  rev?: number,
+  rev?: number | string,
   key?: string,
 ): Promise<T> {
   const response = await fetch("/v1/" + path, {

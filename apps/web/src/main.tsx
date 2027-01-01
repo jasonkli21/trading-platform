@@ -1,3 +1,4 @@
+import { Analysts } from "./analysts";
 import { DataHistory } from "./history";
 import { Stream } from "./stream";
 import { useState, useEffect, useCallback } from "react";
@@ -473,6 +474,7 @@ function App() {
             </p>
           ))}
         {demo && <Stream page={page} />}
+        {demo && <Analysts page={page} />}
         {demo && <Review page={page} />}
         {page === "Today" ? (
           demo ? (

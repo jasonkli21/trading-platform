@@ -119,7 +119,7 @@ def main():
             db.lock()
             db.check(s)
             db.run(
-                "truncate history_bridge,history_snapshot,history_chunk,provider_demo,provider_result,provider_attempt,provider_lease,provider_file,stream_control,stream_policy,stream_quota,review_visibility,sandbox_event,extraction_reservation,paper_visibility,draft,availability,entity,version,command,poll,incident,work,scheduled,delivery,inbox,throttle cascade"
+                "truncate analyst_job,history_bridge,history_snapshot,history_chunk,provider_demo,provider_result,provider_attempt,provider_lease,provider_file,stream_control,stream_policy,stream_quota,review_visibility,sandbox_event,extraction_reservation,paper_visibility,draft,availability,entity,version,command,poll,incident,work,scheduled,delivery,inbox,throttle cascade"
             )
             db.run(
                 "update workspace set review_time=null,paper_time=null,simulated=null,heartbeat=null,duplicates=0"
@@ -179,6 +179,14 @@ def main():
                         from .strategies.service import verify as verify_studies
 
                         print("Verified studies", verify_studies(db, s))
+                if (
+                    action == "verify"
+                    and db.one("select to_regclass('analyst_job') present")["present"]
+                    and db.one("select id from analyst_job")
+                ):
+                    from .analysts.cli import verify as verify_analysts
+
+                    print("Verified analyst notes", verify_analysts(db, s, True))
                 print("Verified review streams", review_jobs.verify(db))
                 from .stream.verify import verify as verify_stream
 

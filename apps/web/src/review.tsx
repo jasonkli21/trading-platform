@@ -1,3 +1,4 @@
+import { CompanionLink } from "./analysts";
 import { useEffect, useState } from "react";
 import { ArrowRight, CalendarDays } from "lucide-react";
 import {
@@ -397,6 +398,7 @@ function Issue({ desk }: { desk: Desk }) {
         </div>
       </div>
       <div className="pad">
+        {last?.ref && <CompanionLink source={last.ref} />}
         <label>
           Weekly issue
           <select

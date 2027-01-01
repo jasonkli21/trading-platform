@@ -1,3 +1,4 @@
+import { CompanionLink } from "./analysts";
 import { useEffect, useState, useRef } from "react";
 import { type S, request, useRemote, Loading, money } from "./shared";
 import { RecordData } from "./paper";
@@ -813,6 +814,9 @@ function Desk() {
             {study.state} · {study.lifecycle} · attempt {study.attempt}/3{" "}
             {study.reason}
           </p>
+          {study.available && study.state === "completed" && (
+            <CompanionLink source={study.id} study />
+          )}
           {Object.keys(trials).length > 0 && (
             <RecordData
               title={`${Object.values(trials).filter((status) => status !== "started").length}/16 validation paths finished`}

@@ -389,6 +389,9 @@ def create_app(s: Settings):
         from .strategies.routes import mount as mount_strategies
 
         mount_strategies(app, engine, s)
+        from .analysts.routes import mount as mount_analysts
+
+        mount_analysts(app, engine, s)
 
     path = ROOT / "apps/web/dist"
     if path.is_dir():

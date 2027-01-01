@@ -6,7 +6,7 @@ jobs:
   check:
     # Keep pg_dump and pg_restore on the same major as the service below.
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 40
     services:
       postgres:
         image: postgres:16
@@ -51,7 +51,7 @@ jobs:
           make investigation-demo STEP=catchup
           make stream-demo STEP=capture
           make stream-demo STEP=correction
-          make stream-verify investigation-verify verify restore
+          make stream-verify investigation-verify analyst-demo verify restore
       - name: Replay isolated provider protocols without credentials
         env:
           DATABASE_URL: postgresql+psycopg://postgres:local@127.0.0.1:55439/provider_demo
@@ -81,7 +81,7 @@ jobs:
           cmp "$RUNNER_TEMP/pre-010" "$RUNNER_TEMP/post-010"
           make strategy-demo
           PGOPTIONS="-c default_transaction_read_only=on" make strategy-verify
-          make restore
+          make analyst-demo analyst-eval restore
       - run: docker build -t research:check .
       - name: Check packaged review modules and web bundle offline
         run: |
@@ -91,7 +91,9 @@ jobs:
           from app.integrations.cli import selfcheck
           from alembic.config import Config
           from alembic.script import ScriptDirectory
-          assert ScriptDirectory.from_config(Config("alembic.ini")).get_current_head() == "010"
+          assert ScriptDirectory.from_config(Config("alembic.ini")).get_current_head() == "011"
+          from app.analysts.evaluation import evaluate
+          assert len(evaluate()) == 10
           from app.strategies import evaluation, routes as strategy_routes
           from app.strategies.statistics import holm
           assert holm([.01, .04, .03]) == [.03, .06, .06]

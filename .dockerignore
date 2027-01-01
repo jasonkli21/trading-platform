@@ -20,3 +20,4 @@
 !services/api/alembic.ini
 !services/api/app/history/*.py
 !services/api/app/strategies/*.py
+!services/api/app/analysts/*.py

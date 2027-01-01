@@ -1,0 +1,44 @@
+.analyst {
+  overflow-wrap: anywhere;
+  margin-bottom: 1.2rem;
+}
+.analyst .controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+}
+.analyst .controls > * {
+  max-width: 100%;
+  min-width: 0;
+  white-space: normal;
+}
+.analyst button[aria-pressed="true"] {
+  background: var(--green);
+  color: white;
+}
+.analyst .observations {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr));
+  gap: 1rem;
+}
+.analyst .observations > div {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.analyst strong {
+  text-transform: capitalize;
+  color: var(--green);
+}
+.analyst summary {
+  cursor: pointer;
+  padding: 0.5rem 0;
+}
+.analyst hr {
+  border: none;
+  border-top: 1px solid var(--line);
+  margin: 1rem 0;
+}
+.analyst small {
+  color: var(--muted);
+}
