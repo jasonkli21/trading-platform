@@ -58,7 +58,7 @@ class Impact(BaseModel):
     delta: str
     fraction: str
     end: str
-    difference: str
+    difference: str | None
     months: list[str]
 
 
@@ -153,8 +153,9 @@ class ResearchScore(BaseModel):
 
 def research_score(db, ident):
     """Use only the weekly issue that actually cited this verified finding."""
-    job = get(db, ident)["inputs"]["note"]
-    if not context(db, job):
+    pins = get(db, ident)["inputs"]
+    job = pins["note"]
+    if not context(db, job, pins["note_hash"]):
         return None
     issue = db.one(
         """

@@ -136,7 +136,7 @@ def window(h, day, at):
 def compare(snap, spec, marks, sector, file, h, day, at, options):
     info, series = window(h, day, at)
     cases = []
-    base: dict = {}
+    baseline: dict = {}
     for name, target in [
         ("Unchanged", None),
         ("Resize", D(options.chips_bp) / 10000),
@@ -173,14 +173,16 @@ def compare(snap, spec, marks, sector, file, h, day, at, options):
                     continue
                 shock = value * bp / 10000
                 delta = x["nav"] + shock - nav
-                ref = base.setdefault((key, event), delta)
+                if target is None:
+                    baseline[key, event] = delta
+                ref = baseline.get((key, event))
                 losses[event] = dict(
                     covered=value,
                     shock=shock,
                     delta=delta,
                     fraction=delta / nav,
                     end=nav + delta,
-                    difference=delta - ref,
+                    difference=delta - ref if ref is not None else None,
                     months=[shock] * 3 if event == "rates" else [],
                 )
             impacts[key] = losses

@@ -1,11 +1,15 @@
 """Read the existing journal and dated Phase 3 books, never infer a trade."""
 
 from collections import Counter
+from datetime import date
 from decimal import Decimal as D
+from decimal import localcontext
 
 from ..core import clean, digest, market, next_session
 from ..paper import jobs
 from ..paper import journal as j
+from ..review import history
+from ..review.economics import post
 from ..review.jobs import verify as verify_books
 from ..storage import store
 from .service import get, replay
@@ -53,7 +57,7 @@ def horizons(rows, at, matched):
                 "censored"
                 if market.close(day) > at
                 else "matched"
-                if matched.get(str(r["id"])) == str(day)
+                if (str(r["id"]), str(r["session"]), str(day)) in matched
                 else "missing"
             )
             for key in [r["terminal"]] + (["delayed"] if r["delays"] else []):
@@ -63,11 +67,31 @@ def horizons(rows, at, matched):
     return counts
 
 
-def cohort(db):
+def activity_books(db, paper_cutoff):
+    """Apply the independent review visibility and market outcome cutoffs."""
+    books = [
+        row for row in history.events(db, "book", history.now(db)) if row["name"] == "Practice"
+    ]
+    if books:
+        verify_books(db)
+    return [
+        b
+        for b in books
+        if market.close(date.fromisoformat(b["body"]["result"]["end"])) <= paper_cutoff
+    ]
+
+
+def cohort(db, books=None):
     at = j.now(db)
     rows: list = []
     for c in db.all(
-        """select p.* from proposal p join trial t on t.id=p.trial where t.portfolio='Practice' order by trial,session,rev desc"""
+        """select p.* from proposal p
+           where p.at<=:at and exists (
+             select 1 from recommendation r join proposal published on published.id=r.proposal
+             where published.trial=p.trial and published.session=p.session
+           )
+           order by trial,session,rev desc""",
+        at=at,
     ):
         state = j.state(db, c, at)
         first = not rows or (rows[-1]["trial"], rows[-1]["session"]) != (c["trial"], c["session"])
@@ -81,15 +105,19 @@ def cohort(db):
                 **response(state, at),
             )
         )
-    latest = db.one(
-        "select body from review_event where kind='book' and name='Practice' order by rev desc limit 1"
-    )
-    matched = {}
-    if latest:
-        verify_books(db)
-        b = latest["body"]
-        if not b["result"]["gaps"]:
-            matched = {v: b["result"]["end"] for v in b["links"].values() if v != "unrelated"}
+    if books is None:
+        books = activity_books(db, at) if rows else []
+    latest = {}
+    for row in books:
+        b = row["body"]
+        latest[b["result"]["start"], b["result"]["end"]] = b
+    matched = {
+        (ident, start, end)
+        for (start, end), book in latest.items()
+        if not book["result"]["gaps"]
+        for ident in book["links"].values()
+        if ident != "unrelated"
+    }
     return clean(
         dict(
             at=at,
@@ -116,7 +144,7 @@ def bridge(paths, unchanged):
 
 def outcome(engine, db, ident):
     c, _, _ = replay(db, get(db, ident))
-    books = db.all("select * from review_event where kind='book' and name='Practice' order by rev")
+    books = activity_books(db, j.now(db))
     history_rows = []
     storage = store(db.settings)
     verified = {}
@@ -142,13 +170,11 @@ def outcome(engine, db, ident):
         j.require(verified[run] == spec["paths"], "Unverified paths")
         result = b["result"]
         values = spec["paths"]["model"]["values"]
-        frozen = None
-        if len(values) == 2 and not spec["actions"] and not any(D(v["flow"]) for v in values):
-            frozen = D(values[0]["cash"]) + sum(
-                D(q) * D(m) for q, m in zip(values[0]["quantity"], values[-1]["marks"], strict=True)
-            )
         matched = str(c["id"]) in b["links"].values() and not result["gaps"]
-        terms = bridge(result["paths"], frozen) if matched and frozen is not None else {}
+        with localcontext() as ctx:
+            ctx.prec = 44
+            frozen = post(spec, [])["values"][-1]["nav"] if matched else None
+            terms = bridge(result["paths"], frozen) if frozen is not None else {}
         history_rows.append(
             dict(
                 revision=row["rev"],
@@ -170,4 +196,4 @@ def outcome(engine, db, ident):
                 simulated=spec["paths"]["selected"]["events"],
             )
         )
-    return clean(dict(books=history_rows, cohort=cohort(db)))
+    return clean(dict(books=history_rows, cohort=cohort(db, books)))

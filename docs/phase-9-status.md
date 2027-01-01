@@ -1,8 +1,10 @@
 # Phase 9 implementation handoff
 
+The [independent Phase 9 review](phase-9-review.md) records the repaired working tree and current gate verdicts. This handoff records the implementation baseline.
+
 **Scope** · Local, fictional October Practice only. Both portfolio analysis and paper review are implemented. The owner can compare a reduction, record one response, reopen it, or follow the independent correction and outcomes walkthroughs. See the [steps and formulas](recommendations.md), [API](ARCHITECTURE.md) and [recovery instructions](operations.md#local-recommendations).
 
-**Base** · main at `8b40ec72bc79d1acd1b6a795988257695f4e96c6`, matching the handoff. No tracked edits at entry. The supplied plan and prompt were untracked and remain untouched. No other baseline failure identified. No commit, push, deployment or change to locks, hashed paper, review, history or strategy sources. The independent review is outstanding.
+**Base** · main at `8b40ec72bc79d1acd1b6a795988257695f4e96c6`, matching the handoff. No tracked edits at entry. The supplied plan and prompt were untracked and remain untouched. No other baseline failure identified. No commit, push, deployment or change to locks, hashed paper, review, history or strategy sources.
 
 ## Findings by gate
 

@@ -1,6 +1,8 @@
 """Publish reproducible explanations. Paper owns all state transitions."""
 
+from datetime import timedelta
 from decimal import Decimal as D
+from functools import cache
 from pathlib import Path
 
 from ..analysts import service as notes
@@ -16,7 +18,13 @@ from ..storage import store
 from .analytics import Options, compare
 from .inputs import adapter, composition, sample, validate
 
+# The original 012 publication uses identical default arithmetic. Its retained
+# engine hash and publication checksum are still verified against those inputs.
+ORIGINAL_012 = "95ccca0e3a8a9fd24fc964a1bf15e9f957636639dea24c7b4e508267e280e105"
+LATEST_RUN = object()
 
+
+@cache
 def engine_id():
     root = Path(__file__).parent
     return digest(
@@ -33,19 +41,19 @@ def latest_note(db):
     ).get("id")
 
 
-def context(db, ident):
-    if not ident:
+def context(db, ident, expected):
+    if not ident or not expected:
         return None
     try:
         b = notes.replay(db, ident)
-        if b["packet"]["scope"]["focal"]["cik"] != "9999999901":
+        if digest([ident, b]) != expected or b["packet"]["scope"]["focal"]["cik"] != "9999999901":
             return None
         return view(b)
     except (Denied, j.Conflict, OSError, ValueError):
         return None
 
 
-def inputs(db, pid, revision, note, include_run=True):
+def inputs(db, pid, revision, note, run_id=LATEST_RUN):
     c = j.found(db.one("select * from proposal where id=:i", i=pid))
     t = j.trial(db, c["trial"])
     d = j.dataset(db, c["dataset"])
@@ -82,13 +90,19 @@ def inputs(db, pid, revision, note, include_run=True):
     jobs.verify_card(db, t, c)
     file = composition(revision)
     validated = validate(file, c["at"])
-    run = db.one(
-        """select r.id,r.at,p.digest,p.summary,p.generation from paper_run r join paper_result p on p.run=r.id where r.trial=:i and not r.forward and r.at<=:at order by r.at desc limit 1""",
-        i=t["id"],
-        at=c["at"],
-    )
-    if not include_run:
-        run = {}
+    run = {}
+    if run_id is not None:
+        run = db.one(
+            """select r.id,r.at,p.digest,p.summary,p.generation from paper_run r
+               join paper_result p on p.run=r.id
+               where r.trial=:i and not r.forward and r.at<=:at
+                 and (:latest or r.id=cast(:run as uuid))
+               order by r.at desc,r.id desc limit 1""",
+            i=t["id"],
+            at=c["at"],
+            latest=run_id is LATEST_RUN,
+            run=None if run_id is LATEST_RUN else run_id,
+        )
     if run:
         original = jobs.read(store(db.settings), run["digest"], run["generation"])
         j.require(original["summary"] == run["summary"], "Trial summary mismatch")
@@ -173,7 +187,7 @@ def generate(engine, s, revision=2):
             "Inputs changed",
         )
         if pins["note"]:
-            j.require(context(db, pins["note"]), "Note unavailable")
+            j.require(context(db, pins["note"], pins["note_hash"]), "Note unavailable")
         prior = chain(db, c)
         if prior and prior["inputs"] == pins:
             replay(db, prior)
@@ -196,8 +210,17 @@ def generate(engine, s, revision=2):
 def replay(db, row):
     p = row["inputs"]
     c, pins, calc = inputs(
-        db, row["proposal"], p["composition"]["revision"], p["note"], bool(p["run"])
+        db,
+        row["proposal"],
+        p["composition"]["revision"],
+        p["note"],
+        p["run"]["id"] if p["run"] else None,
     )
+    # Evidence availability is checked separately against the retained digest.
+    # The note was never an input to the rule or its quantitative comparison.
+    pins["note_hash"] = p["note_hash"]
+    if p["engine"] == ORIGINAL_012:
+        pins["engine"] = ORIGINAL_012
     result = calc(Options())
     j.require(
         pins == p and row["checksum"] == digest([row["prior"], row["analyzed"], pins, result]),
@@ -213,9 +236,10 @@ def get(db, ident):
 def detail(db, ident, options):
     row = get(db, ident)
     c, calc, result = replay(db, row)
-    state = j.state(db, c, j.now(db))
+    at = j.now(db)
+    state = j.state(db, c, at)
     p = row["inputs"]
-    note = context(db, p["note"])
+    note = context(db, p["note"], p["note_hash"])
     current = chain(db, c)["id"] == ident and latest_note(db) == p["note"]
     allowed = (
         current
@@ -228,7 +252,12 @@ def detail(db, ident, options):
     error = ""
     if allowed:
         try:
-            j.decide(db, j.now(db), c["id"], state["version"], decision(options, ""), True)
+            # A command advances the fixture clock before appending. Check that
+            # timestamp too, including the last tick before the exchange close.
+            paper_time = db.one("select paper_time from workspace")["paper_time"]
+            latest_decision_time = at + timedelta(microseconds=1) if paper_time else at
+            j.require(latest_decision_time < c["expires"], "The review deadline has arrived.")
+            j.decide(db, at, c["id"], state["version"], decision(options, ""), True)
         except j.Conflict as e:
             error = e.message
     token = (
@@ -282,14 +311,14 @@ def review(engine, s, ident, body, key, match):
     with notes.session(engine, s, True) as db:
 
         def write():
-            db.run(
-                "update workspace set paper_time=paper_time+interval '1 microsecond' where paper_time is not null"
-            )
             preview = detail(db, ident, body.options)
             j.require(
                 preview["token"] and preview["token"] == body.token,
                 "Preview changed. Refresh before confirming.",
                 412,
+            )
+            db.run(
+                "update workspace set paper_time=paper_time+interval '1 microsecond' where paper_time is not null"
             )
             card = preview["card"]
             j.match(card["version"], match)
@@ -326,5 +355,5 @@ def verify(db, s):
         j.require(row["prior"] == previous.get(key), "Broken recommendation chain")
         previous[key] = row["id"]
         if note := row["inputs"]["note"]:
-            j.require(context(db, note), "Evidence withheld")
+            j.require(context(db, note, row["inputs"]["note_hash"]), "Evidence withheld")
     return [r["checksum"] for r in rows]

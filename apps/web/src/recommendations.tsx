@@ -15,6 +15,10 @@ const pct = (n: string, places = 2) =>
   Number((Number(n) * 100).toFixed(places)) + "%";
 const link = (id: number, page = "decisions") =>
   "?explanation=" + id + "#" + page;
+const issuerNames: Record<string, string> = {
+  meridian: "Meridian Silicon",
+  atlas: "Atlas",
+};
 function Data({ title, value }: { title: string; value: unknown }) {
   return (
     <details>
@@ -24,10 +28,18 @@ function Data({ title, value }: { title: string; value: unknown }) {
   );
 }
 
-function Breakdown({ mix }: { mix: S["Exposure"] }) {
+function Breakdown({
+  mix,
+  incompleteComposition,
+}: {
+  mix: S["Exposure"];
+  incompleteComposition: boolean;
+}) {
+  const partial = Number(mix.coverage) < 1;
   return (
     <details>
       <summary>
+        {partial && "At least "}
         {usd(mix.sectors.chips)} in semiconductors · {pct(mix.coverage)}{" "}
         coverage
       </summary>
@@ -35,17 +47,18 @@ function Breakdown({ mix }: { mix: S["Exposure"] }) {
         WORLD contributes {usd(mix.chips.WORLD)} and CHIPS contributes{" "}
         {usd(mix.chips.CHIPS)}. Fund wrappers are counted only once.
       </p>
+      {Object.entries(mix.shared).map(([issuer, weight]) => (
+        <p key={issuer}>
+          {issuerNames[issuer] ?? issuer} · {usd(mix.issuers[issuer].WORLD)}{" "}
+          WORLD + {usd(mix.issuers[issuer].CHIPS)} CHIPS ={" "}
+          <strong>{usd(mix.totals[issuer])}</strong> · {pct(weight)} overlap
+          contribution
+        </p>
+      ))}
       <p>
-        Meridian Silicon · {usd(mix.issuers.meridian.WORLD)} +{" "}
-        {usd(mix.issuers.meridian.CHIPS)} ={" "}
-        <strong>{usd(mix.totals.meridian)}</strong>. Atlas adds{" "}
-        {usd(mix.totals.atlas)}.
-      </p>
-      <p>
-        {pct(mix.overlap)} weighted overlap sums the smaller weights in Meridian
-        ({pct(mix.shared.meridian)}) and Atlas ({pct(mix.shared.atlas)}).
-        Together the two names account for {usd(mix.shared_usd)}. Nothing is
-        deducted from NAV.
+        {incompleteComposition && "At least "}
+        {pct(mix.overlap)} weighted overlap. Identified shared issuers account
+        for {usd(mix.shared_usd)} of NAV.
       </p>
       <p>
         US equity by domicile {usd(mix.countries.US)} · Canada{" "}
@@ -70,6 +83,7 @@ function Breakdown({ mix }: { mix: S["Exposure"] }) {
 function Comparison({ a, o }: { a: S["Analysis"]; o: Options }) {
   const [basis, setBasis] = useState<"ideal" | "funded">("funded");
   const w = a.window;
+  const incompleteComposition = Number(a.cases[0].ideal.coverage) < 1;
   return (
     <>
       <div className="line">
@@ -110,6 +124,7 @@ function Comparison({ a, o }: { a: S["Analysis"]; o: Options }) {
                   <th>{c.name}</th>
                   <td>{pct(x.direct.CHIPS, 4)}</td>
                   <td>
+                    {Number(x.coverage) < 1 && "At least "}
                     {pct(x.chip_weight, 4)}
                     <small>{usd(x.sectors.chips)}</small>
                   </td>
@@ -140,7 +155,8 @@ function Comparison({ a, o }: { a: S["Analysis"]; o: Options }) {
           return (
             <section key={c.name}>
               <h3>
-                {c.name} · {pct(x.chip_weight, 4)} sector
+                {c.name} · {Number(x.coverage) < 1 && "at least "}
+                {pct(x.chip_weight, 4)} sector
               </h3>
               <meter
                 min="0"
@@ -156,13 +172,19 @@ function Comparison({ a, o }: { a: S["Analysis"]; o: Options }) {
                 NAV {usd(x.nav, 8)} · settled cash {usd(x.cash, 10)}
                 {x.unsettled && " · unsettled " + usd(x.unsettled, 10)}
               </p>
-              <Breakdown mix={x} />
+              <Breakdown
+                mix={x}
+                incompleteComposition={incompleteComposition}
+              />
               <details>
                 <summary>Impact versus unchanged</summary>
                 {Object.entries(c.impacts[basis]).map(([key, v]) => (
                   <p key={key}>
                     {key} on {usd(v.covered)} → {usd(v.end)} NAV (
-                    {signed(v.difference)} vs unchanged)
+                    {v.difference === null
+                      ? "unchanged comparison unavailable"
+                      : signed(v.difference) + " vs unchanged"}
+                    )
                     {v.months.length > 0 &&
                       " · monthly price effect " +
                         v.months.map(signed).join(" / ")}
@@ -339,9 +361,7 @@ function History({ id, withheld }: { id: number; withheld: boolean }) {
                   .join(", ")}{" "}
                 and {usd(b.result.cash)} cash.
                 {b.frozen !== null &&
-                  " Unchanged holdings mark to " +
-                    usd(b.frozen) +
-                    " with different positions."}
+                  " Frozen holdings mark to " + usd(b.frozen) + "."}
               </p>
               {b.observed.map((r, i) => (
                 <p key={i}>
@@ -360,9 +380,9 @@ function History({ id, withheld }: { id: number; withheld: boolean }) {
                   </p>
                 ))}
               <p>
-                One session only. The policy sizes again at the close. The model
-                uses the later open. Timing measures those clocks, independently
-                of owner deferrals.
+                Window {b.result.start} to {b.result.end}. The policy sizes
+                again at the close. The model uses the later open. Timing
+                measures those clocks, independently of owner deferrals.
               </p>
               <div className="scroll" tabIndex={0}>
                 <table>
@@ -538,9 +558,17 @@ function Review({ source, page }: { source: Explanation; page: string }) {
   const portfolio = page === "Portfolio";
   if (!a || !signal)
     return (
-      <p>
-        {card.status} · {card.body.reason}
-      </p>
+      <div className="stack recommendation">
+        <section className="card pad">
+          <h2>Fictional paper · {card.status}</h2>
+          <p>
+            {card.body.reason || "Comparison unavailable for this revision."}
+          </p>
+          {d.prior && <a href={link(d.prior)}>Earlier explanation</a>}
+          {d.next && <a href={link(d.next)}>Replacement explanation</a>}
+        </section>
+        <History id={d.id} withheld={stale || !n} />
+      </div>
     );
   const [current, resize, rule] = a.cases;
   const chosen =
@@ -562,7 +590,9 @@ function Review({ source, page }: { source: Explanation; page: string }) {
               ? "Inside the Practice portfolio"
               : card.body.status === "hold"
                 ? "Hold CHIPS at " + pct(signal.sector)
-                : "Reduce CHIPS from " +
+                : (d.allowed
+                    ? "Reduce CHIPS from "
+                    : "Original plan · reduce CHIPS from ") +
                   pct(current.ideal.direct.CHIPS) +
                   " to " +
                   pct(signal.sector)}
@@ -688,7 +718,10 @@ function Review({ source, page }: { source: Explanation; page: string }) {
             </>
           )}
           {!n && <p>Weekly evidence unavailable or restricted.</p>}
-          <Breakdown mix={current.funded} />
+          <Breakdown
+            mix={current.funded}
+            incompleteComposition={Number(current.ideal.coverage) < 1}
+          />
           {portfolio && (
             <button
               onClick={() =>

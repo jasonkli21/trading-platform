@@ -2344,7 +2344,7 @@ export interface components {
             /** Delta */
             delta: string;
             /** Difference */
-            difference: string;
+            difference: string | null;
             /** End */
             end: string;
             /** Fraction */

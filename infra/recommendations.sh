@@ -20,12 +20,20 @@ export PGHOST=127.0.0.1 PGPORT=$PGPORT PGUSER=postgres PGPASSWORD=\$(cat "$bundl
 case "\$1" in
 correct) make paper-demo STEP=correct; make recommendation STEP=correct ;;
 expire) make paper-demo STEP=close; make recommendation STEP=expired ;;
+match)
+  make recommendation STEP=require-resize
+  make investigation-demo STEP=catchup >> "$bundle/setup.log"
+  make recommendation STEP=match
+  make recommendation STEP=outcomes
+  ;;
 *) exit 1 ;;
 esac
 EOF
     echo "In another terminal while running, choose one ending before review and reload Decisions:"
     echo "bash '$bundle/advance' correct"
     echo "bash '$bundle/advance' expire"
+    echo "After confirming a 12% resize, simulate and match the fictional sale:"
+    echo "bash '$bundle/advance' match"
     ;;
   correct) make -s paper-demo STEP=correct; make -s recommendation STEP=correct ;;
   expired) make -s paper-demo STEP=close; make -s recommendation STEP=expired ;;

@@ -337,7 +337,15 @@ def test_verified_context_and_observed(setup):
             execution=D("3.982008942"),
             total=D(0),
         )
+        outcome_at = journal.now(db)
+    # The book is still confirmed in review time, but the market window has
+    # not completed at this paper cutoff.
     with e.begin() as c:
+        DB(c).run("update workspace set paper_time=:at", at=NOW)
+    with session(e, s) as db:
+        assert not outcome(e, db, i)["books"]
+    with e.begin() as c:
+        DB(c).run("update workspace set paper_time=:at", at=outcome_at)
         DB(c).run("""update analyst_policy set rights=rights || '{"display": false}'::jsonb""")
     with session(e, s) as db:
         assert detail(db, i, Options())["context"] is None
@@ -471,3 +479,128 @@ def test_no_remote_work_or_damaged_input(practice, monkeypatch):
         with pytest.raises(journal.Conflict):
             verify(db, s)
     assert obj.read_bytes() == b"damaged"
+
+
+def test_partial_composition_does_not_invent_unchanged_comparator():
+    unchanged, exit_chips, _ = compare(
+        example_snapshot(),
+        dict(netting=True, lookthrough=False),
+        [100] * 3,
+        D(".10"),
+        validate(composition(1), NOW),
+        example(),
+        NOW.date(),
+        NOW,
+        Options(chips_bp=0),
+    )["cases"]
+    assert "sector" not in unchanged["impacts"]["funded"]
+    sector = exit_chips["impacts"]["funded"]["sector"]
+    assert sector["shock"] == -1200
+    assert sector["difference"] is None
+
+
+def test_cohort_does_not_disclose_unpublished_practice_trials(practice):
+    e, s, client = practice
+    path = "/v1/recommendations/cohort"
+    assert client.get(path).json()["rows"] == []
+    ident = generate(e, s)
+    card = client.get(f"/v1/recommendations/{ident}").json()["card"]
+    assert [r["id"] for r in client.get(path).json()["rows"]] == [card["id"]]
+
+
+def test_last_clock_tick_does_not_offer_unusable_confirmation(practice):
+    from datetime import datetime
+
+    e, s, client = practice
+    path = f"/v1/recommendations/{generate(e, s)}"
+    expiry = datetime.fromisoformat(client.get(path).json()["card"]["expires"])
+    with e.begin() as conn:
+        DB(conn).run("update workspace set paper_time=:t", t=expiry - timedelta(microseconds=1))
+    result = client.post(path + "/compare", json={}, headers={"X-Research": "1"}).json()
+    assert result["card"]["status"] == "action"
+    assert result["token"] is None
+
+
+def test_damaged_note_does_not_hide_independent_arithmetic(setup):
+    from app.analysts.service import command, preview, run, session
+    from app.recommendations.service import detail, verify
+    from app.review.demo import demo as investigation
+
+    e, s = setup
+    investigation(e, s)
+    with session(e, s) as db:
+        token = preview(db, 2)
+    note = run(e, s, command(e, s, "weekly", token, 2, "off"))
+    demo.seed(e, store(s), None)
+    jobs.sweep(e)
+    ident = generate(e, s)
+    with session(e, s) as db:
+        original = detail(db, ident, Options())
+        assert original["context"] and original["token"]
+    with e.begin() as conn:
+        DB(conn).run("update analyst_note set checksum='damaged' where job=:i", i=note)
+    with session(e, s) as db:
+        current = detail(db, ident, Options())
+        assert current["context"] is None and current["token"] is None
+        assert current["analysis"] == original["analysis"]
+        with pytest.raises(journal.Conflict):
+            verify(db, s)
+
+
+def test_competing_targets_after_composition_replacement(practice):
+    e, s, client = practice
+    old = generate(e, s, 1)
+    headers = {"X-Research": "1", "If-Match": "1"}
+
+    def preview(ident, target):
+        options = {"chips_bp": target}
+        r = client.post(f"/v1/recommendations/{ident}/compare", json=options, headers=headers)
+        assert r.status_code == 200 and r.json()["token"]
+        return dict(token=r.json()["token"], options=options)
+
+    def submit(ident, body, key):
+        return client.post(
+            f"/v1/recommendations/{ident}/review",
+            json=body,
+            headers=headers | {"Idempotency-Key": key},
+        ).status_code
+
+    stale = preview(old, 1200)
+    current = generate(e, s, 2)
+    assert submit(old, stale, "stale") == 412
+    alternatives = [preview(current, target) for target in (1200, 1300)]
+    with ThreadPoolExecutor(2) as pool:
+        results = list(pool.map(lambda i: submit(current, alternatives[i], f"choice-{i}"), (0, 1)))
+    assert sorted(results) == [200, 412]
+    winner = results.index(200)
+    with e.connect() as conn:
+        db = DB(conn)
+        assert [
+            D(row["target"]) for row in db.all("select body->>'target_weight' target from decision")
+        ] == [D(".12") if winner == 0 else D(".13")]
+        assert not db.one("select seq from review_event where kind='execution'")
+
+
+def test_private_and_malformed_imports_do_not_enter_phase9(practice):
+    e, s, client = practice
+    snap = example_snapshot().model_dump(mode="json")
+    path = "/v1/portfolio-imports"
+    for i, (body, status) in enumerate(
+        [
+            (snap | {"portfolio": "Practice-owner"}, 422),
+            (snap | {"portfolio": "Private", "fictional": True}, 422),
+            (snap | {"portfolio": "Private", "currency": "EUR"}, 422),
+            (snap | {"portfolio": "Private", "positions": [snap["positions"][0]] * 2}, 422),
+            (snap | {"portfolio": "Private", "total": "49999.989"}, 422),
+            (snap | {"portfolio": "Private", "total": "49999.99"}, 200),
+        ]
+    ):
+        result = client.post(
+            path, json=body, headers={"X-Research": "1", "Idempotency-Key": f"import-{i}"}
+        )
+        assert result.status_code == status, result.text
+    assert result.json()["fictional"] is False
+    assert client.get("/v1/recommendations/cohort").json()["rows"] == []
+    assert client.get("/v1/recommendations", headers={"Host": "example.invalid"}).status_code == 403
+    with e.connect() as conn:
+        assert not DB(conn).one("select id from holding where portfolio='Private'")

@@ -4,7 +4,6 @@ import argparse
 from decimal import Decimal as D
 
 from ..analysts import service as notes
-from ..analysts.cli import counters
 from ..core import DB, Settings, database
 from ..paper import journal as j
 from ..review import activity, history
@@ -13,14 +12,26 @@ from .outcomes import outcome
 from .service import detail, generate, verify
 
 
+def counters(engine, s):
+    with notes.session(engine, s) as db:
+        return db.one("""select (select count(*) from provider_attempt) providers,
+          (select count(*) from extraction_reservation) reservations,
+          (select count(*) from analyst_attempt) attempts,
+          (select count(*) from delivery) deliveries,
+          (select count(*) from sandbox_event) sandbox_events""")
+
+
+def require_resize(card):
+    j.require(
+        card["status"] == "resize" and D(card["events"][-1]["body"]["target_weight"]) == D(".12"),
+        "Confirm a 12% CHIPS resize first",
+    )
+
+
 def sale(e, s, ident):
     with notes.session(e, s, True) as db:
         card = detail(db, ident, Options())["card"]
-        j.require(
-            card["status"] == "resize"
-            and D(card["events"][-1]["body"]["target_weight"]) == D(".12"),
-            "Use the outcomes fixture",
-        )
+        require_resize(card)
         row = history.head(db, "book", "Practice")
         if row["body"]["entries"]:
             j.require(not row["body"]["result"]["gaps"], "Check existing activity")
@@ -58,6 +69,7 @@ def main():
             "verify",
             "generate",
             "partial",
+            "require-resize",
             "match",
             "open",
             "correct",
@@ -75,6 +87,11 @@ def main():
             db.run("set transaction isolation level repeatable read,read only")
             db.check(s)
             print("Verified explanations", verify(db, s))
+        return
+    if a == "require-resize":
+        with notes.session(e, s) as db:
+            ident = j.found(db.one("select id from recommendation order by id desc limit 1"))["id"]
+            require_resize(detail(db, ident, Options())["card"])
         return
     before = counters(e, s)
     ident = generate(e, s, 1 if a == "partial" else 2)
@@ -119,7 +136,7 @@ def main():
                 )
                 print("Observed $49,800", result["terms"])
     j.require(before == counters(e, s), "Unexpected usage")
-    print("Inherited counters", before, "incremental dispatches and reservations 0")
+    print("Retained fixture counters", before, "incremental records 0")
 
 
 if __name__ == "__main__":

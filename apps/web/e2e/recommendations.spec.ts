@@ -86,8 +86,17 @@ test("a correction freezes the preview", async ({ page }) => {
     "Hold CHIPS at 20%",
   );
   await page.getByText("Earlier explanation").click();
+  await expect(page).toHaveURL(/\?explanation=\d+#decisions$/);
+  await page.reload();
   await expect(page.locator(".recommendation")).toContainText(
     "Historical explanation",
+  );
+  await expect(
+    page.locator(".recommendation").getByRole("heading", { level: 2 }).first(),
+  ).toHaveText("Original plan · reduce CHIPS from 20% to 10%");
+  await page.goto("/?explanation=99999999#decisions");
+  await expect(page.getByRole("alert").first()).toContainText(
+    "Resource unavailable",
   );
 });
 test("observe the matched sale and the corrected statement", async ({
@@ -98,10 +107,17 @@ test("observe the matched sale and the corrected statement", async ({
   cli("app.analysts.cli", "demo");
   cli("app.cli", "paper-demo");
   cli("app.recommendations.cli", "open");
-  cli("app.cli", "investigation-demo", "catchup");
-  cli("app.recommendations.cli", "match");
   await page.goto("/#decisions");
   const area = page.locator(".recommendation");
+  await area.getByText("Update comparison").click();
+  await area.getByLabel("Private reason").fill("Fictional matched resize");
+  await area.getByText("Confirm paper resize").click();
+  await expect(area).toContainText("Recorded resize");
+  cli("app.recommendations.cli", "require-resize");
+  cli("app.cli", "investigation-demo", "catchup");
+  cli("app.recommendations.cli", "match");
+  await page.reload();
+  await expect(area).toContainText("Fictional matched resize");
   await expect(area).toContainText("Matched close · $49,800.00", {
     timeout: 15000,
   });
@@ -135,4 +151,10 @@ test("a lost response and double click leave one receipt", async ({ page }) => {
   await expect(area).toContainText("Local receipt marker");
   expect(commits).toBe(1);
   expect(page.url()).not.toContain("marker");
+  expect(JSON.stringify(await page.context().storageState())).not.toContain(
+    "Local receipt marker",
+  );
+  expect(
+    await page.evaluate(() => JSON.stringify(sessionStorage)),
+  ).not.toContain("Local receipt marker");
 });
