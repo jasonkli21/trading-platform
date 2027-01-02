@@ -72,6 +72,9 @@ test("compare, review and reopen Practice", async ({ page }) => {
   await area.getByText("Update comparison").focus();
   await expect(area.getByText("Update comparison")).toBeFocused();
   await page.keyboard.press("Enter");
+  await expect(
+    area.getByRole("heading", { name: /Confirm resize/ }),
+  ).toBeFocused();
   await area.getByLabel("Private reason").fill("Fictional sizing");
   await area.getByText("Confirm paper resize").click();
   await expect(area).toContainText("Recorded resize", { timeout: 10000 });
@@ -195,6 +198,11 @@ test("Ask is read-only, isolated from the draft, and loses access on reset", asy
   };
   await ask("How much exposure comes through WORLD?", "$4,000");
   await ask("Suppose I kept 13 percent?", "$10,500");
+  await ask("How much sector exposure comes through XLF?", "Which fund?");
+  await ask("What is my sector exposure in xlf?", "Which fund?");
+  await ask("How much exposure is inside CHIPS?", "CHIPS contributes $10,000");
+  await ask("What if I kept xlf at 13%?", "Which direct CHIPS target");
+  await ask("What changed in the NOVA filing?", "Which issuer?");
   await ask("What if I kept 13.333%?", "Which direct CHIPS target");
   await ask("Did I lag QQQ?", "QQQ is missing");
   await ask("Buy it", "I can’t trade");
@@ -228,6 +236,45 @@ test("Ask is read-only, isolated from the draft, and loses access on reset", asy
   await expect(
     page.getByText(/Resource unavailable in this workspace/),
   ).toBeVisible();
+});
+
+test("a failed paper summary leaves the research shell usable", async ({
+  page,
+}) => {
+  cli("app.cli", "paper-demo");
+  cli("app.recommendations.cli", "generate");
+  await page.route("**/v1/dashboard", (route) => route.fulfill({ status: 503 }));
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "Today", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("alert")).toContainText(
+    "Paper deadlines are unverified",
+  );
+  await expect(page.getByRole("link", { name: "Compare options" })).toHaveCount(
+    0,
+  );
+  await page.getByRole("link", { name: "All reports and inbox" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Reports", exact: true }),
+  ).toBeVisible();
+  await page.goBack();
+  await page.unroute("**/v1/dashboard");
+  await page.getByRole("button", { name: "Retry summary" }).click();
+  await expect(page.getByRole("link", { name: "Compare options" })).toBeVisible();
+  await expect(
+    page.getByText("Paper deadlines are unverified", { exact: false }),
+  ).toHaveCount(0);
+  await page.route("**/v1/today", async (route) => {
+    const response = await route.fetch();
+    const data = await response.json();
+    data.jobs.push({ key: "fictional-cutoff", kind: "report", state: "failed" });
+    await route.fulfill({ response, json: data });
+  });
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(page.getByText(/Brief publication needs attention/)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Compare options" })).toBeVisible();
+  await expect(page.getByText("No new findings recorded.")).toHaveCount(0);
 });
 
 test("neutral standalone entry and no persistent data cache", async ({

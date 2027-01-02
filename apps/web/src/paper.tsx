@@ -173,6 +173,7 @@ function Amounts({ plan }: { plan: S["Plan"] }) {
 }
 
 function Card({ c, desk }: { c: S["Proposal"]; desk: S["Desk"] }) {
+  const { offline } = useApp();
   const { send, busy, issue } = useCommand();
   const [pct, setPct] = useState("12");
   const [reason, setReason] = useState("");
@@ -204,7 +205,7 @@ function Card({ c, desk }: { c: S["Proposal"]; desk: S["Desk"] }) {
       c.version,
     );
   }
-  const open = c.status === "action" && desk.enabled;
+  const open = c.status === "action" && desk.enabled && !offline;
   return (
     <article className="layout">
       <div className="card">
@@ -655,7 +656,8 @@ export function Paper({ page }: { page: string }) {
   const cards = [...desk.proposals].sort((a, b) => priority(a) - priority(b));
   const id = locator("proposal");
   const independent = cards.filter(
-    (c) => !dashboard?.published.includes(c.id) && (!id || c.id === id),
+    (c) =>
+      dashboard && !dashboard.published.includes(c.id) && (!id || c.id === id),
   );
   if (id && !independent.length)
     return (

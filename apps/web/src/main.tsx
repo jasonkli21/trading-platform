@@ -57,6 +57,7 @@ function App() {
     [dashboard, desk] = useState<S["Dashboard"]>();
   const [busy, wait] = useState(false),
     [error, fail] = useState(""),
+    [summaryFailed, failSummary] = useState(false),
     [epoch, bump] = useState(0);
   const turn = useRef(0);
   const reload = useCallback(async () => {
@@ -65,13 +66,18 @@ function App() {
     try {
       const result = await request<Today>("today");
       if (turn.current !== seq) return;
-      const summary =
-        result.mode === "connected"
-          ? undefined
-          : await request<S["Dashboard"]>("dashboard");
+      let summary: S["Dashboard"] | undefined;
+      if (result.mode !== "connected") {
+        try {
+          summary = await request<S["Dashboard"]>("dashboard");
+        } catch {
+          if (turn.current !== seq) return;
+        }
+      }
       if (turn.current !== seq) return;
       set(result);
       desk(summary);
+      failSummary(result.mode !== "connected" && !summary);
       fail("");
       bump((n) => n + 1);
     } catch {
@@ -91,6 +97,7 @@ function App() {
       bind("");
       set(undefined);
       desk(undefined);
+      failSummary(false);
       clear();
       fail("Owner access or workspace changed. Reopen the workspace.");
       wait(false);
@@ -197,12 +204,12 @@ function App() {
               {review ? " · Practice" : more ? " · Historical" : ""}{" "}
               {workspace() && "· " + workspace().slice(0, 6)}
               <br />
-              {paperClock ? "Paper" : "Research"} ·{" "}
+              {paperClock ? "Paper" : more ? "Checked" : "Research"} ·{" "}
               {date(clock, data.preferences.spec.zone)}
             </small>
           </div>
           <div className="line">
-            {local && page && !error && (
+            {local && page && dashboard && !error && (
               <button
                 onClick={() => setDialogs([{ title: "Ask", content: <Ask /> }])}
               >
@@ -223,6 +230,13 @@ function App() {
         {error && (
           <p role="alert">
             {error} <button onClick={reload}>Retry connection</button>
+          </p>
+        )}
+        {summaryFailed && !error && (
+          <p role="alert">
+            The workspace summary is unavailable. Paper deadlines are
+            unverified. Reports and source records are still available.{" "}
+            <button onClick={reload}>Retry summary</button>
           </p>
         )}
         {!local &&

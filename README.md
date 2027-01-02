@@ -4,7 +4,7 @@ A private research inbox and paper decision journal for one owner. Follow an ame
 
 ## Start the daily dashboard
 
-After setup run `make recommendation-serve` and open [Today](http://127.0.0.1:8000/). Use **Compare options** to inspect the due decision, then **Explore portfolio**. See the [daily guide](docs/dashboard.md) for the phone layout, other workspaces and recovery, and [Phase 10 status](docs/phase-10-status.md) for verification.
+After setup run `make recommendation-serve` and open [Today](http://127.0.0.1:8000/). Use **Compare options** to inspect the due decision, then **Explore portfolio**. See the [daily guide](docs/dashboard.md) for the phone layout, other workspaces and recovery, and the [Phase 10 independent review](docs/phase-10-review.md) for verification.
 
 ### Compare a fictional portfolio decision
 

@@ -1,6 +1,6 @@
 import { authority, useComparison } from "./comparison";
 import { href, locator } from "./routes";
-import { useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useApp, useRemote, Loading, date, type S } from "./shared";
 import "./recommendations.css";
 
@@ -678,6 +678,13 @@ function Review({ source, page }: { source: Explanation; page: string }) {
   const n = stale ? null : d.context;
   const signal = card.body.signal;
   const portfolio = page === "Portfolio";
+  const previewHeading = useRef<HTMLHeadingElement>(null);
+  const previewButton = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (!ready || !previewHeading.current) return;
+    previewHeading.current.focus({ preventScroll: true });
+    previewHeading.current.scrollIntoView({ block: "start" });
+  }, [ready]);
   if (!a || !signal)
     return (
       <div className="stack recommendation">
@@ -937,7 +944,7 @@ function Review({ source, page }: { source: Explanation; page: string }) {
                 </select>
               </label>
             )}
-            <button className="primary">
+            <button className="primary" ref={previewButton}>
               {busy ? "Checking…" : "Update comparison"}
             </button>
           </fieldset>
@@ -986,13 +993,14 @@ function Review({ source, page }: { source: Explanation; page: string }) {
         )}
         {ready && d.allowed && !portfolio && !stale && (
           <section className="notice">
-            <h3>
+            <h3 tabIndex={-1} ref={previewHeading}>
               Confirm {applied.choice} · revision {card.rev} · version{" "}
               {card.version}
             </h3>
             <p>
-              {pct(chosen.ideal.direct.CHIPS)} direct ·{" "}
-              {pct(chosen.funded.chip_weight, 4)} semiconductor exposure.{" "}
+              {pct(chosen.ideal.direct.CHIPS)} direct target ·{" "}
+              {pct(chosen.funded.chip_weight, 4)} estimated funded semiconductor
+              exposure.{" "}
               {applied.choice === "defer"
                 ? "Deferral keeps the original deadline."
                 : ""}{" "}
@@ -1020,7 +1028,14 @@ function Review({ source, page }: { source: Explanation; page: string }) {
                 >
                   Confirm paper {applied.choice}
                 </button>{" "}
-                <button onClick={() => preview(false)}>Back to editing</button>
+                <button
+                  onClick={() => {
+                    preview(false);
+                    previewButton.current?.focus();
+                  }}
+                >
+                  Back to editing
+                </button>
               </>
             )}
           </section>

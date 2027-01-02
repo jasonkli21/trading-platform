@@ -108,9 +108,9 @@ function Historical({ id }: { id: number }) {
         .
       </h2>
       <p>
-        <b>Insufficient evidence</b> · Exploratory, 60 sessions. Observed paired
-        fills unavailable. No window selected. The 2025 search test stays
-        sealed.
+        <b>Insufficient evidence</b> · Reconstructed with a 60-session ranking
+        window. Observed paired fills unavailable. The separate search
+        selected no window and its 2025 test stays sealed.
       </p>
       <p>
         Rotation net{" "}

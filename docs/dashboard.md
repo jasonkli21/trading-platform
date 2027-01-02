@@ -6,7 +6,7 @@ Run `make recommendation-serve` after [setup](../README.md#start-the-daily-dashb
 
 1. Read the mode, paper clock, coverage and deadline. **Compare options** opens this proposal. Check 97 against the ten-month mean of 100 and consider the rebound case. The later supplier note did not drive the rule.
 2. **Explore portfolio** shows the $10,000 CHIPS holding plus $4,000 inside WORLD. Expand the sector total for issuers. Set Resize CHIPS to 13 and choose **Update comparison**. The ideal total is $10,500. Switch to funded values for fees and cash. On narrow screens choose which alternative sits beside unchanged.
-3. **Review decision** carries the draft. Expand Meridian Silicon, follow the sources and use browser Back. Recheck the result. Navigation, reopening the tab and changing inputs never confirm a choice. Reload discards the draft.
+3. **Review decision** carries the draft. Expand Meridian Silicon, follow the sources and use browser Back. Recheck the result. **Update comparison** moves focus to the preview. Check the direct target, estimated funded exposure and eligible legs before the separate paper confirmation. Reload discards the draft.
 4. To try the matched ending, enter 12, update, inspect both estimated legs and optionally give a fictional reason. **Confirm paper resize** records a response only. If the reply is lost, check the journal before doing anything else. Use the printed `advance` command ending in `match` and refresh. Open **Paper trading** to separate the simulated close from the observed sale and inspect the $97 correction and $98 repair.
 5. For a different ending start fresh. While previewing, use the printed command ending in `correct` or `expire`. Return to the tab. The former produces a hold at 20%, the latter leaves the journal silent. Follow the earlier explanation to inspect the original.
 
@@ -27,6 +27,6 @@ On compact screens use **More** to open secondary pages. Use Tab to reach a char
 
 ## Private use
 
-The service can run without internet. If it stops, reconnect to the same local service and retry. Check the workspace label before resuming. Nothing can be submitted offline. A new workspace requires fresh links. Legacy unbound links are relative to the active database. Keep links, captures, exports and local bundles private.
+The service can run without internet. If it stops, reconnect to the same local service and retry. If only the summary fails, use **Retry summary** and continue reading Reports or Research in the meantime. Check the workspace label before resuming. A new workspace requires fresh links. Legacy unbound links are relative to the active database. Keep links, captures, exports and local bundles private.
 
 Home Screen assets support standalone presentation and start at Today. A phone's localhost points to the phone. This desktop setup cannot be installed from a separate iPhone. Keep the service on loopback. No tunnel, LAN sharing, push, background sync or offline account cache is provided. Physical Safari, VoiceOver and installed launch still need separate authorized testing.

@@ -350,6 +350,12 @@ export function Home() {
       </article>
       <section className="changes card pad">
         <h2>{last ? "Since the brief" : "Latest research"}</h2>
+        {reportFailure && (
+          <p role="status">
+            Brief publication needs attention. Research changes may be
+            missing. <a href={href("Reports")}>Check reports</a>
+          </p>
+        )}
         {changes.map((c) => (
           <section key={c.id}>
             <small>{date(c.at, zone)} · quarterly revenue</small>
@@ -368,7 +374,7 @@ export function Home() {
             <Figures r={c.body.main} />
           </section>
         ))}
-        {!changes.length && (
+        {!changes.length && !reportFailure && (
           <p>
             {!active.length
               ? coverage

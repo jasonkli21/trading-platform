@@ -134,8 +134,7 @@ export function useComparison(record: Explanation) {
       revoke();
     };
     const resume = () => {
-      preview(false);
-      block(true);
+      revoke();
       void check();
     };
     window.addEventListener("focus", resume);

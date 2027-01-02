@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { date, money, request, type S, useApp } from "./shared";
-import { href, locator } from "./routes";
+import { href, locator, resolve } from "./routes";
 import { parseBP } from "./comparison";
 
 type Topic = "Practice" | "Supplier" | "Rotation" | "Alerts";
@@ -113,6 +113,43 @@ async function answer(
       text: "Please choose one available period and basis. I can compare ideal weights at the paper close or the fixed reconstructed study.",
     };
   const kind = intent(q, subject);
+  const selected = resolve(false);
+  if (
+    (kind === "benchmark" && selected?.key === "study") ||
+    ((kind === "exposure" || kind === "allocation") &&
+      selected?.key === "proposal") ||
+    ((kind === "change" || kind === "contrary") &&
+      (selected?.key === "question" || selected?.key === "investigation"))
+  )
+    return {
+      text: "This exact record is outside the local answer set. Use its evidence or choose a supported record explicitly.",
+    };
+  if (kind === "change" || kind === "contrary") {
+    const qualifier =
+      /\b([a-z][a-z0-9-]*)(?:['’]s)?\s+(?:(?:quarterly|amended|original)\s+)?(?:filing|sales|revenue)\b/.exec(q)?.[1];
+    const meridian =
+      qualifier === "meridian" ||
+      (qualifier === "silicon" && /\bmeridian silicon\b/.test(q));
+    if (
+      qualifier &&
+      !meridian &&
+      ![
+        "the",
+        "a",
+        "which",
+        "latest",
+        "original",
+        "amended",
+        "corrected",
+        "quarterly",
+        "supplier",
+        "semiconductor",
+      ].includes(qualifier)
+    )
+      return {
+        text: "Which issuer? The supplier answer set covers Meridian Silicon and its comparable peers.",
+      };
+  }
   if (
     /\b(it|that|they|those|them)\b/.test(q) &&
     !last?.topic &&
@@ -166,8 +203,6 @@ async function answer(
         date(a.observed) +
         " · " +
         a.kind +
-        " · " +
-        a.status +
         ". " +
         (old && price
           ? "The six-close window ended at $" +
@@ -176,7 +211,9 @@ async function answer(
             Number(price).toFixed(2) +
             " after. "
           : "") +
-        a.reason,
+        "Foreground status · " +
+        a.status +
+        (a.reason ? " (" + a.reason + ")." : "."),
       links: [a, ...(prior ? [prior] : [])].map((x) => ({
         label: "Inspect " + x.kind,
         url: href("Alerts", "alert", x.position),
@@ -188,6 +225,34 @@ async function answer(
     kind === "exposure" ||
     (kind === "source" && subject === "Practice")
   ) {
+    let fund: "WORLD" | "CHIPS" | undefined;
+    if (kind === "exposure") {
+      const named =
+        /\b(through|from|in|inside|outside|via|for)\s+(?:(?:the|my)\s+)?([a-z0-9]+)\b/.exec(q);
+      const namedSubject =
+        named?.[2] ?? /^(?:how much )?([a-z0-9]+) exposure\b/.exec(q)?.[1];
+      if (/\b(and|or)\b/.test(q))
+        return { text: "Ask about one fund or the total sector exposure." };
+      if (namedSubject === "world" || namedSubject === "broad")
+        fund = named?.[1] === "outside" ? "CHIPS" : "WORLD";
+      else if (namedSubject === "chips")
+        fund = named?.[1] === "outside" ? "WORLD" : "CHIPS";
+      else if (
+        namedSubject &&
+        ![
+          "chip",
+          "semiconductor",
+          "semiconductors",
+          "sector",
+          "portfolio",
+          "this",
+          "my",
+        ].includes(namedSubject)
+      )
+        return {
+          text: "Which fund? The Practice comparison can trace sector exposure through WORLD and CHIPS.",
+        };
+    }
     const id =
       Number(locator("explanation")) ||
       d.items.find((i) => i.explanation)?.explanation;
@@ -195,11 +260,15 @@ async function answer(
       return missing;
     const numbers = q.match(/[-+]?\d+(?:\.\d+)?/g) ?? [];
     const size = parseBP(numbers[0] ?? "");
+    const targetFund =
+      /\b(?:kept|keep|held|hold|resize|size|cut)\s+([a-z0-9]+)\s+(?:at|to)\b/.exec(q)?.[1] ??
+      /\b(?:in|into|to)\s+([a-z][a-z0-9]*)\b/.exec(q)?.[1];
     if (
       kind === "allocation" &&
       (numbers.length !== 1 ||
         !/(?:^|\s)\d+(?:\.\d{1,2})?\s*(%|percent)/.test(q) ||
         !(size >= 0 && size <= 2000) ||
+        (targetFund && targetFund !== "chips") ||
         /\b(world|cashx|sector|usd|dollars|rates?|bp|by|of|increase|decrease|more|less|shock|bitcoin|aapl|nvda)\b|\$/.test(
           q,
         ))
@@ -241,9 +310,13 @@ async function answer(
             "% direct, total semiconductor exposure would be " +
             money(mix.sectors.chips) +
             ". "
-          : "WORLD contributes " +
-            money(mix.chips.WORLD) +
-            " outside CHIPS. ") +
+          : fund
+            ? fund + " contributes " + money(mix.chips[fund]) + ". "
+            : "Total semiconductor exposure is " +
+              money(mix.sectors.chips) +
+              ", including " +
+              money(mix.chips.WORLD) +
+              " through WORLD. ") +
         label +
         ".",
       calculation:
@@ -285,7 +358,8 @@ async function answer(
         label: "Inspect fixed study",
       },
     ];
-    const refs = n.controls.filter((c) => q.includes(c.path));
+    const words: string[] = q.match(/[a-z]+/g) ?? [];
+    const refs = n.controls.filter((c) => words.includes(c.path));
     if (refs.length !== 1)
       return {
         text:

@@ -45,6 +45,27 @@ def test_summary_boundary_and_replacement(setup):
         assert client.get(url + "/paths/" + "0" * 64).status_code == 409
 
 
+def test_published_opportunity_cannot_use_legacy_confirmation(setup):
+    engine, s = setup
+    demo.seed(engine, store(s), None)
+    jobs.sweep(engine)
+    with local(s) as client:
+        (card,) = client.get("/v1/proposals").json()
+        generate(engine, s)
+        r = client.post(
+            f"/v1/proposals/{card['id']}/decisions",
+            json={"choice": "resize", "target_weight": "0.13", "reason": "Fictional control"},
+            headers={
+                "Origin": "http://127.0.0.1",
+                "X-Research": "1",
+                "If-Match": str(card["version"]),
+                "Idempotency-Key": "legacy-after-publication",
+            },
+        )
+        assert r.status_code == 412, r.text
+        assert client.get("/v1/proposals").json()[0]["events"] == []
+
+
 def test_inventory_and_gaps(setup):
     engine, s = setup
     intake.sync(engine, s)

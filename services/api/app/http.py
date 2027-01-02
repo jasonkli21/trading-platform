@@ -46,6 +46,18 @@ def command(db, key, route, body, create):
         if signature != row["digest"]:
             fail(409, "conflict", "Request key already used")
         return row["result"]
+    if (
+        route == "decision"
+        and db.one("select to_regclass('recommendation') as relation")["relation"]
+        and db.one(
+            """select 1 from proposal p join proposal q
+                 on (q.trial,q.session)=(p.trial,p.session)
+                 join recommendation r on r.proposal=q.id where p.id=:id limit 1""",
+            id=body[0],
+        )
+    ):
+        # The legacy writer already holds the workspace lock, which also fences publication.
+        fail(412, "publication", "Open the current explanation for this paper decision.")
     result = clean(create())
     db.run(
         "insert into command values(:k,:r,:h,cast(:j as jsonb))",

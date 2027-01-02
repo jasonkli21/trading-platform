@@ -116,9 +116,11 @@ def mount(app, engine, s):
                 items=[opportunity(db, row, at, enabled) for row in rows[:32]],
                 published=[
                     x["id"]
-                    for x in db.all("""select p.id from proposal p where exists
+                    for x in db.all("""select p.id from (
+                   select id,trial,session from proposal order by at desc,rev desc,id limit 100
+                   ) p where exists
                    (select 1 from recommendation r join proposal q on q.id=r.proposal
-                    where q.trial=p.trial and q.session=p.session) order by p.at desc,p.rev desc,p.id limit 100""")
+                    where q.trial=p.trial and q.session=p.session)""")
                 ],
                 more=len(rows) > 32,
                 weekly=recent("weekly"),
