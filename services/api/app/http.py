@@ -79,18 +79,26 @@ def create_app(s: Settings):
 
     def isolated():
         with engine.connect() as c:
-            return DB(c).one("select mode from workspace").get("mode") == s.mode
+            db = DB(c)
+            if db.one("select mode from workspace").get("mode") != s.mode:
+                return None
+            if not db.one("select to_regclass('strategy_scope') t")["t"]:
+                return "legacy"
+            return digest(["dashboard", db.one("select owner from strategy_scope")["owner"]])[:24]
 
     @app.middleware("http")
     async def private(r: Request, call_next):
         if not await run_in_threadpool(authorize, r, s):
             return JSONResponse({"reason": "unauthorized"}, 403)
-        if (
-            s.mode in ("demo", "test")
-            and r.url.path.startswith("/v1/")
-            and not await run_in_threadpool(isolated)
-        ):
-            return JSONResponse({"reason": "workspace"}, 403)
+        scope = None
+        if s.mode in ("demo", "test") and r.url.path.startswith("/v1/"):
+            scope = await run_in_threadpool(isolated)
+            if not scope or r.headers.get("x-workspace", scope) != scope:
+                return JSONResponse(
+                    {"reason": "workspace"}, 403, headers={"Cache-Control": "no-store"}
+                )
+        elif r.headers.get("x-workspace"):
+            return JSONResponse({"reason": "workspace"}, 403, headers={"Cache-Control": "no-store"})
         if r.method not in ("GET", "HEAD") and s.role == "api":
             origin = s.env["ORIGIN"] if s.hosted else "http://" + r.headers["host"]
             if r.headers.get("origin", origin) != origin or r.headers.get("x-research") != "1":
@@ -100,6 +108,8 @@ def create_app(s: Settings):
             if not length.isdigit() or len(length) > 9 or int(length) > 4 * 1024 * 1024:
                 return JSONResponse({"detail": {"message": "Use a JSON body up to 4 MiB"}}, 413)
         response = await call_next(r)
+        if scope:
+            response.headers["X-Workspace"] = scope
         response.headers.update(
             {
                 "Cache-Control": "no-store",
@@ -395,6 +405,12 @@ def create_app(s: Settings):
         from .recommendations.routes import mount as mount_recommendations
 
         mount_recommendations(app, engine, s)
+        from .dashboard import mount as mount_dashboard
+
+        mount_dashboard(app, engine, s)
+        from .charts import mount as mount_charts
+
+        mount_charts(app, engine, s)
 
     path = ROOT / "apps/web/dist"
     if path.is_dir():

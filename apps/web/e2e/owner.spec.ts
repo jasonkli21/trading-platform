@@ -1,3 +1,4 @@
+import { navigate } from "./nav";
 import { test, expect } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 const url =
@@ -27,8 +28,7 @@ test("owner journey", async ({ page }, info) => {
   );
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true }).first();
-  const nav = async (name: string) =>
-    page.getByRole("link", { name, exact: true }).click();
+  const nav = async (name: string) => navigate(page, name);
   const snap = async (name: string) => {
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({
@@ -44,6 +44,10 @@ test("owner journey", async ({ page }, info) => {
   await page.goto("/");
   await expect(button("Set up your first question")).toBeVisible();
   await page.keyboard.press("Tab");
+  await expect(
+    page.getByRole("link", { name: "Skip to content" }),
+  ).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Today" })).toBeFocused();
   await button("Set up your first question").click();
   await page.getByLabel("Research question").fill("Is demand weakening?");
@@ -55,9 +59,28 @@ test("owner journey", async ({ page }, info) => {
   await snap("setup");
   await button("Create question").click();
   await expect(page.getByRole("alert")).toContainText("positive CIK");
+  let lists = 0;
+  page.on("request", (r) => {
+    if (r.method() === "POST" && r.url().endsWith("/watchlists")) lists++;
+  });
+  await page.route(
+    "**/v1/questions",
+    (r) =>
+      r.fulfill({
+        status: 422,
+        json: { detail: { message: "Check the question" } },
+      }),
+    { times: 1 },
+  );
   await page.getByLabel("SEC CIK").fill("1001");
   await button("Create question").click();
+  await expect(page.getByText(/Watchlist saved/)).toBeVisible();
+  await expect(page.getByLabel("Research question")).toHaveValue(
+    "Is demand weakening?",
+  );
+  await button("Create question").click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(lists).toBe(1);
   await nav("Research");
   await expect(page.getByText("Is demand weakening?")).toBeVisible();
   await snap("research");
@@ -169,8 +192,7 @@ test("paper owner", async ({ page }, info) => {
       ),
     ).toBeTruthy();
   };
-  const nav = (name: string) =>
-    page.getByRole("link", { name, exact: true }).click();
+  const nav = (name: string) => navigate(page, name);
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true }).first();
   cli("reset-demo", "confirm");
@@ -224,7 +246,7 @@ test("paper owner", async ({ page }, info) => {
   cli("paper-demo");
   await page.goto("/");
   await page.reload();
-  await page.getByText(/Paper only · action/).click();
+  await page.getByRole("link", { name: "Compare options" }).click();
   await expect(page.getByText("Reduce CHIPS by $5,000")).toBeVisible();
   await snap("decision");
   const field = page.getByLabel("Sector target (%)");

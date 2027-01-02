@@ -27,15 +27,39 @@ test("compare fictional releases and freeze a daily triple", async ({
       ? r.continue()
       : r.abort(),
   );
-  await page.goto("/#research");
+  await page.goto("/#markets");
   const panel = page.locator(".history");
   const button = (name: string) =>
     panel.getByRole("button", { name, exact: true });
   await panel.locator("summary").first().focus();
   await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
   await expect(
     panel.getByRole("heading", { name: "Sales YoY -10%" }),
   ).toBeVisible();
+  await button("20 sessions").click();
+  const slider = panel.getByLabel("Inspect date").first();
+  await expect(slider).toHaveAttribute("max", "19");
+  await slider.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(slider).toHaveValue("18");
+  await page.keyboard.press("Escape");
+  await expect(slider).toHaveValue("19");
+  await button("Reset range").click();
+  await expect(slider).toHaveAttribute("max", "59");
+  const period = panel.getByRole("combobox", { name: "Sessions", exact: true });
+  await period.selectOption("60");
+  await panel.locator(".heat button").filter({ hasText: "FUSE" }).click();
+  await expect(panel.getByRole("heading", { name: /BEAM · FUSE/ })).toBeVisible(
+    { timeout: 15000 },
+  );
+  await expect(period).toHaveValue("60");
+  await panel.locator(".heat button").filter({ hasText: "NOVA" }).click();
+  await expect(panel.getByRole("heading", { name: /NOVA · NOVA/ })).toBeVisible(
+    { timeout: 15000 },
+  );
+  await button("Reset filters").click();
+  await expect(period).toHaveValue("20");
   await button("Pin for comparison").click();
   await button("Pending").click();
   await expect(
@@ -68,7 +92,9 @@ test("compare fictional releases and freeze a daily triple", async ({
   await expect(panel.getByText(/WORLD \/ CHIP \/ BILL/)).toBeVisible();
   await button("Inspect frozen snapshot").click();
   await expect(panel.getByText(/Frozen · reconstructed/)).toBeVisible();
-  await expect(panel.getByRole("heading", { name: "Sales YoY 2%" })).toBeVisible();
+  await expect(
+    panel.getByRole("heading", { name: "Sales YoY 2%" }),
+  ).toBeVisible();
   await button("Return to current history").click();
   await expect(button("Freeze snapshot")).toBeVisible();
   cli("app.cli", "reset-demo", "confirm");

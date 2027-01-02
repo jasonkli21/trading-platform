@@ -27,14 +27,14 @@ if [[ "${1:-}" == recommendation ]]; then
   source infra/recommendations.sh
   exit
 fi
-page=research
+page=markets
 if [[ "${1:-}" == analyst ]]; then
   shift
   [[ "${PAPER:-}" != off ]] || exit 1
   export PYTHONPATH="$PWD/infra/offline"
   unset GROQ_API_KEY GEMINI_API_KEY CLOUDFLARE_API_TOKEN OPENROUTER_API_KEY
   case "$1" in
-    weekly)
+    weekly) page=research
       export DATABASE_URL="postgresql+psycopg://postgres@127.0.0.1:$PGPORT/weekly_demo"
       createdb weekly_demo
       make -s investigation-demo > "$bundle/weekly.log"

@@ -59,7 +59,7 @@ if [[ "$1" == correct && "${2:-}" != serve ]]; then
   TEST_DATABASE_URL="postgresql+psycopg://postgres@127.0.0.1:$PGPORT/research_test" make -s recommendation-test
 fi
 if [[ "${2:-}" == serve ]]; then
-  echo "Open http://127.0.0.1:8000/#decisions · Ctrl-C stops both services"
+  echo "Open http://127.0.0.1:8000/ · Ctrl-C stops both services"
   make api
 elif [[ "$1" != expired ]]; then
   PAPER=off make -s restore

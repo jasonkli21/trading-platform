@@ -1,58 +1,31 @@
-import { Analysts } from "./analysts";
-import { DataHistory } from "./history";
-import { Stream } from "./stream";
-import { useState, useEffect, useCallback } from "react";
+import { Ask } from "./ask";
+import { forget } from "./comparison";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { createRoot } from "react-dom/client";
-import {
-  Newspaper,
-  Scale,
-  ChartNoAxesCombined,
-  Wallet,
-  BookOpen,
-  Settings2,
-  ArrowRight,
-  ArrowUpRight,
-  RefreshCw,
-  ShieldCheck,
-  FlaskConical,
-  History,
-  FileText,
-  ChevronRight,
-  Activity,
-} from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import "@fontsource-variable/inter/index.css";
 import "@fontsource/source-serif-4/latin-500.css";
 import "./style.css";
 import {
   Context,
-  useApp,
-  useRemote,
   request,
-  type Action,
-  type Today,
+  invalidate,
   type S,
+  type Today,
+  type Action,
   Modal,
-  Badge,
-  Brief,
-  Coverage,
-  Finding,
-  Figures,
   date,
-  signed,
-  sourceName,
-  Loading,
 } from "./shared";
-import { Research, Settings, Add } from "./manage";
-import { Paper } from "./paper";
+import { Navigation, useNavigation } from "./navigation";
+import { href, resolve, workspace, bind } from "./routes";
+import { Home, Reports } from "./daily";
+import { Stream } from "./stream";
+import { Research, Settings } from "./manage";
 import { Review } from "./review";
-const pages = [
-  "Today",
-  "Research",
-  "Decisions",
-  "Experiments",
-  "Portfolio",
-  "Settings",
-];
+import { Paper } from "./paper";
+import { Analysts } from "./analysts";
+import { DataHistory } from "./history";
+import "./dashboard.css";
 function Brand() {
   return (
     <div className="brand">
@@ -76,435 +49,257 @@ function Brand() {
     </div>
   );
 }
-function Lines() {
-  return (
-    <svg
-      className="lines"
-      viewBox="0 0 430 160"
-      preserveAspectRatio="none"
-      aria-hidden="true"
-    >
-      {Array.from({ length: 30 }, (_, i) => (
-        <path
-          key={i}
-          d={`M 0 ${200 - i * 3} C 105 ${190 - i * 6} 117 ${16 - i * 2} 230 ${73 + i * 3} S 355 ${85 - i * 5} 446 ${-53 + i * 5}`}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth=".85"
-        />
-      ))}
-    </svg>
-  );
-}
-function Latest({ id }: { id: string }) {
-  const { open, data } = useApp();
-  const { data: r, error } = useRemote<S["Report"]>("reports/" + id);
-  if (!r) return <Loading error={error} />;
-  const a = r.artifact;
-  const revised = r.corrections.at(-1);
-  const currentRevision = data.claims.find(
-    (c) =>
-      c.id === revised?.claim &&
-      !c.superseded &&
-      c.body.main.state === "verified",
-  );
-  const gaps = a.coverage.filter((h) => !h.healthy);
-  return (
-    <article className="card brief">
-      <div className="cover">
-        <Lines />
-        <div className="label">
-          <Newspaper />
-          Private inbox
-        </div>
-        <h2>Daily brief</h2>
-        <div className="line">
-          <span>{date(r.cutoff, String(a.run.zone))}</span>
-          <Badge warn={a.status !== "complete"}>{a.status}</Badge>
-        </div>
-      </div>
-      <div className="pad">
-        {r.corrections.length > 0 && (
-          <button
-            className="notice row"
-            onClick={() =>
-              open({ title: "Brief history", content: <Brief id={id} /> })
-            }
-          >
-            <History />
-            Corrected since publication
-            {currentRevision &&
-              a.sections.length === 1 &&
-              currentRevision.question === a.sections[0].id &&
-              currentRevision.body.delta != null && (
-                <b>Now {signed(currentRevision.body.main.change)}%</b>
-              )}
-            <ArrowUpRight />
-          </button>
-        )}
-        {gaps.length > 0 && (
-          <details open>
-            <summary>Coverage gaps at cutoff</summary>
-            <Coverage items={gaps} />
-          </details>
-        )}
-        {a.sections.length === 0 && <h2>{a.summary}</h2>}
-        {a.sections.map((s) => (
-          <div key={s.id} className="section">
-            <span className="label">
-              {s.funds.join(" · ")} {s.funds.length ? " / " : ""}Quarterly
-              revenue
-            </span>
-            <h2>{s.title}</h2>
-            <Finding body={s.body} issuer={s.issuer ?? undefined} />
-          </div>
-        ))}
-        <p>{a.note}</p>
-        <button
-          onClick={() =>
-            open({ title: "Daily brief", content: <Brief id={id} /> })
-          }
-        >
-          Read original brief <ArrowRight />
-        </button>
-      </div>
-    </article>
-  );
-}
-function Home() {
-  const { data, open, go } = useApp();
-  const last = data.reports[0];
-  const zone = data.preferences.spec.zone;
-  const updates = data.claims.filter(
-    (c) =>
-      (!last || Date.parse(c.at) > Date.parse(last.known ?? last.cutoff)) &&
-      data.questions.some(
-        (q) =>
-          q.id === c.question &&
-          !q.spec.paused &&
-          data.watchlists.some(
-            (w) => w.id === q.spec.watchlist && !w.spec.paused,
-          ),
-      ),
-  );
-  const healthy = data.coverage.filter((h) => h.healthy).length;
-  if (!data.questions.length)
-    return (
-      <article className="card empty">
-        <div className="label">
-          <BookOpen />
-          Private research
-        </div>
-        <h2>What would you like to follow?</h2>
-        <p>
-          Choose an issuer and a question. Track quarterly revenue, check what
-          peers reported and receive a dated brief on trading days.
-        </p>
-        <Add first />
-      </article>
-    );
-  return (
-    <>
-      {healthy < data.coverage.length && (
-        <p className="notice" role="status">
-          Current coverage · {healthy}/{data.coverage.length} sources current.{" "}
-          <a href="#settings">Review gaps</a>
-        </p>
-      )}
-      <div className="layout">
-        <div className="stack">
-          {last ? (
-            <Latest
-              key={
-                last.id +
-                String(last.corrected) +
-                data.inbox.filter((n) => n.ref === last.id).length
-              }
-              id={last.id}
-            />
-          ) : (
-            <div className="card pad">
-              <h2>Awaiting the first brief</h2>
-              <p>
-                Scheduled for {data.preferences.spec.hour} · {zone} on trading
-                days. Research appears as evidence arrives.
-              </p>
-            </div>
-          )}
-          <div className="card pad">
-            <h2>Inbox history</h2>
-            {data.inbox.map((n) => (
-              <div className="row inbox" key={n.key}>
-                <FileText />
-                <div>
-                  {n.ref ? (
-                    <button
-                      className="link"
-                      onClick={() =>
-                        open({
-                          title: "Brief history",
-                          content: <Brief id={n.ref!} />,
-                        })
-                      }
-                    >
-                      {n.message}
-                    </button>
-                  ) : (
-                    n.message
-                  )}
-                  <small>{date(n.at, zone)}</small>
-                </div>
-              </div>
-            ))}
-            {data.reports.length > 1 && (
-              <details>
-                <summary>All briefs</summary>
-                {data.reports.map((r) => (
-                  <button
-                    key={r.id}
-                    onClick={() =>
-                      open({
-                        title: "Daily brief",
-                        content: <Brief id={r.id} />,
-                      })
-                    }
-                  >
-                    {r.session} · {r.status}
-                    {r.corrected ? " · corrected" : ""}
-                  </button>
-                ))}
-              </details>
-            )}
-          </div>
-        </div>
-        <aside className="stack">
-          <div className="card pad">
-            <div className="row">
-              <h2>{last ? "Since the brief" : "Latest research"}</h2>
-              <Activity />
-            </div>
-            {!updates.length && (
-              <p>
-                {!data.coverage.length
-                  ? "All questions are paused."
-                  : healthy < data.coverage.length
-                    ? "Coverage is incomplete. Review source health below."
-                    : "No new findings recorded."}
-              </p>
-            )}
-            {updates.map((c) => {
-              const b = c.body,
-                m = b.main;
-              return (
-                <section key={c.id}>
-                  <div className="line">
-                    <span className="label">
-                      {b.delta != null ? "Revision" : m.state}
-                    </span>
-                    <small>{date(c.at, zone)}</small>
-                  </div>
-                  <h3>
-                    {m.source ? sourceName(m.source, data) : "Research update"}
-                  </h3>
-                  <small>
-                    {
-                      data.questions.find((q) => q.id === c.question)?.spec
-                        .title
-                    }
-                  </small>
-                  {m.state === "verified" && m.change && (
-                    <div className="line">
-                      <strong className="number small">
-                        {signed(m.change)}%
-                      </strong>{" "}
-                      Revenue YoY
-                    </div>
-                  )}
-                  {b.delta != null && (
-                    <p>Revised by {signed(b.delta)} percentage points</p>
-                  )}
-                  <Figures r={m} />
-                </section>
-              );
-            })}
-            <button className="link more" onClick={() => go("Research")}>
-              View research <ArrowRight />
-            </button>
-          </div>
-          <div className="card pad">
-            <div className="row">
-              <h2>Coverage</h2>
-              <Badge
-                warn={!data.coverage.length || healthy !== data.coverage.length}
-              >
-                {data.coverage.length
-                  ? healthy + "/" + data.coverage.length + " current"
-                  : "Paused"}
-              </Badge>
-            </div>
-            <Coverage items={data.coverage} />
-            <button className="link more" onClick={() => go("Settings")}>
-              Source health <ChevronRight />
-            </button>
-          </div>
-        </aside>
-      </div>
-    </>
-  );
-}
-const current = () =>
-  pages.find((p) => "#" + p.toLowerCase() === location.hash) ?? pages[0];
 function App() {
-  const [page, setPage] = useState(current);
-  const [data, setData] = useState<Today>();
-  const [error, setError] = useState("");
   const [dialogs, setDialogs] = useState<Action[]>([]);
+  const clear = useCallback(() => setDialogs([]), []);
+  const url = useNavigation(clear);
+  const [data, set] = useState<Today>(),
+    [dashboard, desk] = useState<S["Dashboard"]>();
+  const [busy, wait] = useState(false),
+    [error, fail] = useState(""),
+    [epoch, bump] = useState(0);
+  const turn = useRef(0);
   const reload = useCallback(async () => {
+    const seq = ++turn.current;
+    wait(true);
     try {
       const result = await request<Today>("today");
-      setData(result);
-      setError("");
-    } catch (err) {
-      setError((err as Error).message);
+      if (turn.current !== seq) return;
+      const summary =
+        result.mode === "connected"
+          ? undefined
+          : await request<S["Dashboard"]>("dashboard");
+      if (turn.current !== seq) return;
+      set(result);
+      desk(summary);
+      fail("");
+      bump((n) => n + 1);
+    } catch {
+      if (turn.current === seq)
+        fail(
+          "Can’t reach the local service. Showing the last successful check.",
+        );
+    } finally {
+      if (turn.current === seq) wait(false);
     }
   }, []);
   useEffect(() => {
-    reload();
-    const t = setInterval(reload, 30000);
-    const navigate = () => {
-      setPage(current());
-      setDialogs([]);
-      window.scrollTo(0, 0);
+    const lost = () => {
+      turn.current++;
+      invalidate();
+      forget();
+      bind("");
+      set(undefined);
+      desk(undefined);
+      clear();
+      fail("Owner access or workspace changed. Reopen the workspace.");
+      wait(false);
     };
-    window.addEventListener("hashchange", navigate);
+    const offline = () => {
+      turn.current++;
+      wait(false);
+      fail("Can’t reach the local service. Actions paused.");
+    };
+    const check = () => {
+      if (!document.hidden) void reload();
+    };
+    window.addEventListener("accesslost", lost);
+    window.addEventListener("offline", offline);
+    window.addEventListener("online", check);
+    window.addEventListener("focus", check);
+    const restore = (e: PageTransitionEvent) => {
+      if (e.persisted) check();
+    };
+    window.addEventListener("pageshow", restore);
+    document.addEventListener("visibilitychange", check);
+    void reload();
+    const timer = setInterval(check, 30000);
     return () => {
-      clearInterval(t);
-      window.removeEventListener("hashchange", navigate);
+      clearInterval(timer);
+      window.removeEventListener("accesslost", lost);
+      window.removeEventListener("offline", offline);
+      window.removeEventListener("online", check);
+      window.removeEventListener("focus", check);
+      window.removeEventListener("pageshow", restore);
+      document.removeEventListener("visibilitychange", check);
     };
-  }, [reload]);
+  }, [reload, clear]);
+  const local = data?.mode !== "connected";
+  const route = resolve(!local);
+  const page = route?.page;
+  useEffect(() => {
+    document.title = (page ?? "Unavailable") + " · Trading Research";
+  }, [page]);
   if (!data)
     return (
       <main>
         <Brand />
-        <Loading error={error} />
-        {error && <button onClick={reload}>Retry</button>}
+        {error ? (
+          <p role="alert">
+            {error} <button onClick={reload}>Retry connection</button>
+          </p>
+        ) : (
+          <p role="status">Checking workspace…</p>
+        )}
       </main>
     );
-  const go = (p: string) => {
-    if (p !== page) {
-      const url = new URL(location.href);
-      url.searchParams.delete("note");
-      url.searchParams.delete("explanation");
-      history.replaceState(null, "", url);
-    }
-    location.hash = p.toLowerCase();
-  };
-  const demo = data.mode !== "connected";
+  function go(name: string) {
+    history.pushState(
+      { entry: crypto.randomUUID() },
+      "",
+      "/#" + name.toLowerCase(),
+    );
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  }
+  const review = dashboard?.items.some((x) => x.explanation);
+  const more = dashboard?.history;
+  const paper = [
+    "Decisions",
+    "Portfolio",
+    "Paper trading",
+    "Experiments",
+    "Strategies",
+  ].includes(page ?? "");
+  const paperClock =
+    dashboard && ((paper && !more) || (page === "Today" && review));
+  const clock = paperClock ? dashboard.paper : data.now;
+  const action = dialogs.at(-1);
   return (
     <Context.Provider
       value={{
         data,
+        dashboard,
+        epoch,
+        offline: !!error,
         reload,
         go,
-        open: (action) => setDialogs((s) => [...s, action]),
+        open: (a) => setDialogs((s) => [...s, a]),
         close: () => setDialogs((s) => s.slice(0, -1)),
       }}
     >
-      <header>
-        <div className="nav">
-          <Brand />
-          <nav>
-            {pages.map((p, i) => {
-              if (!demo && i >= 2 && i <= 4) return null;
-              const Icon = [
-                Newspaper,
-                BookOpen,
-                Scale,
-                ChartNoAxesCombined,
-                Wallet,
-                Settings2,
-              ][i];
-              return (
-                <a
-                  href={"#" + p.toLowerCase()}
-                  key={p}
-                  aria-current={p === page ? "page" : undefined}
-                >
-                  <Icon />
-                  {p}
-                </a>
-              );
-            })}
-          </nav>
-          <span className={"mode " + (demo ? "demo" : "")}>
-            {demo ? <FlaskConical /> : <ShieldCheck />}
-            {demo
-              ? pages.slice(2, 5).includes(page)
-                ? "Local demo"
-                : "Synthetic demo"
-              : "Connected"}
-          </span>
-        </div>
-      </header>
-      <main>
-        <div className="row heading">
-          <h1>{page}</h1>
-          {page === "Research" ? (
-            <Add />
-          ) : (
-            <div className="line muted">
-              {!pages.slice(2, 5).includes(page) &&
-                date(data.now, data.preferences.spec.zone, true)}
-              <button onClick={reload} aria-label="Refresh" className="icon">
-                <RefreshCw />
+      <a
+        className="skip"
+        href="#content"
+        onClick={(e) => {
+          e.preventDefault();
+          document.querySelector("h1")?.focus();
+        }}
+      >
+        Skip to content
+      </a>
+      <Navigation page={page} brand={<Brand />} />
+      <main id="content">
+        <div className="heading row">
+          <div>
+            <h1 tabIndex={-1}>{page ?? "Unavailable"}</h1>
+            <small>
+              {local ? "Synthetic demo" : "Connected"}
+              {review ? " · Practice" : more ? " · Historical" : ""}{" "}
+              {workspace() && "· " + workspace().slice(0, 6)}
+              <br />
+              {paperClock ? "Paper" : "Research"} ·{" "}
+              {date(clock, data.preferences.spec.zone)}
+            </small>
+          </div>
+          <div className="line">
+            {local && page && !error && (
+              <button
+                onClick={() => setDialogs([{ title: "Ask", content: <Ask /> }])}
+              >
+                Ask
               </button>
-            </div>
-          )}
+            )}
+            <button
+              aria-busy={busy}
+              disabled={busy}
+              onClick={reload}
+              aria-label="Refresh"
+              className="icon"
+            >
+              <RefreshCw />
+            </button>
+          </div>
         </div>
-        {error && <p role="alert">Refresh failed · {error}</p>}
-        {!demo &&
+        {error && (
+          <p role="alert">
+            {error} <button onClick={reload}>Retry connection</button>
+          </p>
+        )}
+        {!local &&
           (!data.heartbeat ||
             Date.parse(data.now) - Date.parse(data.heartbeat) > 300000) && (
             <p className="notice">
               Worker heartbeat missing. Research and delivery may be delayed.
             </p>
           )}
-        {data.jobs
-          .filter((j) => j.kind !== "paper")
-          .map((j) => (
-            <p key={String(j.key)} className="notice">
-              {String(j.key)} · {String(j.state)} ·{" "}
-              {String(j.reason ?? "publication pending")}
-              {j.state === "ready" &&
-                " · retry " + date(String(j.due), data.preferences.spec.zone)}
-            </p>
-          ))}
-        {demo && <Stream page={page} />}
-        {demo && <Analysts key={page} page={page} />}
-        {demo && page !== "Portfolio" && <Review page={page} />}
-        {page === "Today" ? (
-          demo ? (
-            <Paper page={page}>
-              <Home />
-            </Paper>
-          ) : (
-            <Home />
-          )
-        ) : page === "Research" ? (
-          <>
-            {demo && <DataHistory />}
-            <Research />
-          </>
-        ) : demo && page !== "Settings" ? (
-          <Paper page={page} />
-        ) : (
-          <Settings />
-        )}
-        {demo && page === "Portfolio" && <Review page={page} />}
+        <div className={error ? "disconnected" : ""}>
+          {local && <Stream page={page ?? ""} />}
+          <div key={url} className="stack">
+            {!page ? (
+              <p role="alert">
+                Resource unavailable in this workspace.{" "}
+                <a href="/#today">Return to Today</a>
+              </p>
+            ) : (
+              <>
+                {route?.key && (
+                  <a className="parent" href={href(page)}>
+                    ← All {page.toLowerCase()}
+                  </a>
+                )}
+                {page === "Today" && <Home />}
+                {page === "Reports" && <Reports />}
+                {page === "Markets" &&
+                  (more ? (
+                    <DataHistory />
+                  ) : (
+                    <p>
+                      Open the isolated history workspace for historical
+                      sessions and filings.
+                    </p>
+                  ))}
+                {page === "Watchlist" && <Research watch />}
+                {page === "Research" && (
+                  <>
+                    {local &&
+                      (dashboard?.analysts || route?.key === "note") && (
+                        <Analysts page={page} />
+                      )}
+                    {local && <Review page={page} />}
+                    <Research />
+                  </>
+                )}
+                {page === "Discover" && <Review page={page} />}
+                {page === "Experiments" &&
+                  route.key !== "study" &&
+                  (dashboard?.analysts || route?.key === "note") && (
+                    <Analysts page={page} />
+                  )}
+                {paper && <Paper page={page} />}
+                {page === "Paper trading" && <Review page={page} />}
+                {page === "Settings" && (
+                  <>
+                    {local && (
+                      <>
+                        <Review page={page} />
+                        {dashboard?.analysts && <Analysts page={page} />}
+                      </>
+                    )}
+                    <Settings />
+                    {data.jobs.map((j) => (
+                      <p key={String(j.key)}>
+                        {String(j.kind)} · {String(j.state)} ·{" "}
+                        {String(j.reason ?? "publication pending")}
+                      </p>
+                    ))}
+                  </>
+                )}
+              </>
+            )}
+          </div>
+        </div>
       </main>
-      {dialogs.map((action, i) => (
-        <Modal key={i} action={action} />
-      ))}
+      {action && <Modal key={dialogs.length} action={action} />}
     </Context.Provider>
   );
 }

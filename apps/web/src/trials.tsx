@@ -1,3 +1,4 @@
+import { Inspector as PathInspector } from "./plots";
 import { useState } from "react";
 import {
   type S,
@@ -241,74 +242,80 @@ function Stage({ trial }: { trial: S["Experiment"] }) {
   );
 }
 
-function Plot({ values }: { values: S["Value"][] }) {
-  const [index, set] = useState(values.length - 1);
-  const v = values[index];
-  const wealth = values.map((x) => Number(x.wealth) - 1);
-  const dd = values.map((x) => -Number(x.drawdown));
-  const high = Math.max(...wealth, 0.001),
-    low = Math.min(...dd, ...wealth, -0.001);
-  const y = (n: number) => 155 - (145 * (n - low)) / (high - low);
-  const points = (arr: number[]) =>
-    arr
-      .map((n, i) => [10 + (i * 680) / (values.length - 1), y(n)].join(","))
-      .join(" ");
+function Plot({ paths, path }: { paths: S["Results"]["paths"]; path: string }) {
+  const alternatives = Object.keys(paths).filter((k) => k !== path);
+  const [reference, choose] = useState(alternatives[0]);
+  const a = paths[path],
+    b = paths[reference];
+  if (
+    !b ||
+    !a.values.length ||
+    a.values.length !== b.values.length ||
+    a.values.some((v, i) => v.day !== b.values[i].day)
+  )
+    return <p>No aligned reference available.</p>;
+  const labels = [names[path], names[reference]];
+  const events = new Map<string, string[]>();
+  for (const [j, book] of [a, b].entries())
+    for (const e of book.events) {
+      const day = String(e.day);
+      events.set(day, [...(events.get(day) ?? []), labels[j] + " " + e.kind]);
+    }
+  const axes = (["wealth", "drawdown"] as const).map((field) => ({
+    name: field === "wealth" ? "Time-weighted wealth" : "Drawdown",
+    unit: field === "wealth" ? "×" : "fraction",
+    labels,
+    rows: a.values.map((v, i) => ({
+      day: v.day,
+      values: [v[field], b.values[i][field]],
+      event: events.get(v.day)?.join(" · "),
+    })),
+  }));
   return (
     <>
-      {values.length > 1 && (
-        <>
-          <div className="line">
-            <b>Net return {Percent(String(wealth[index]))}</b>
-            <b className="loss">Drawdown {Percent(v.drawdown)}</b>
-          </div>
-          <svg
-            className="curve"
-            viewBox="0 0 700 165"
-            role="img"
-            aria-label="Time-weighted cumulative return and drawdown. Use the session slider for exact values."
-          >
-            <line
-              x1="10"
-              x2="690"
-              y1={y(0)}
-              y2={y(0)}
-              stroke="#ccd9d4"
-              strokeDasharray="5 4"
-            />
-            <polyline
-              points={points(wealth)}
-              fill="none"
-              stroke="#126658"
-              strokeWidth="2.5"
-            />
-            <polyline points={points(dd)} fill="none" stroke="#af552c" />
-            <line
-              x1={10 + (680 * index) / (values.length - 1)}
-              x2={10 + (680 * index) / (values.length - 1)}
-              y1="4"
-              y2="161"
-              stroke="#87a49c"
-            />
-          </svg>
-          <input
-            type="range"
-            min="0"
-            max={values.length - 1}
-            aria-label="Valuation session"
-            aria-valuetext={v.day}
-            value={index}
-            onChange={(e) => set(+e.target.value)}
-          />
-        </>
-      )}
-      <div aria-live="polite">
-        <b>
-          {v.day} · {money(v.nav)}
-        </b>{" "}
-        · Free {money(v.cash)} · Unsettled {money(v.unsettled)} · Due{" "}
-        {money(v.receivable)} · Deposit {money(v.flow)}
-      </div>
-      <RecordData title="Units and closing marks" value={v} />
+      <label>
+        Reference ledger
+        <select value={reference} onChange={(e) => choose(e.target.value)}>
+          {alternatives.map((k) => (
+            <option key={k} value={k}>
+              {names[k]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p>
+        Net growth of one dollar with external flows removed. Drawdown measures
+        loss from peak. See costs above and select a session to check flows and
+        marks.
+      </p>
+      <PathInspector
+        key={reference}
+        axes={axes}
+        label="Valuation session"
+        source={(i) => (
+          <>
+            {[a, b].map((book, j) => {
+              const v = book.values[i];
+              return (
+                <section key={j}>
+                  <b>
+                    {labels[j]} · {money(v.nav)}
+                  </b>{" "}
+                  · Free {money(v.cash)} · Unsettled {money(v.unsettled)} · Due{" "}
+                  {money(v.receivable)} · Deposit {money(v.flow)}
+                  <RecordData
+                    title="Units and closing marks"
+                    value={{
+                      ...v,
+                      events: book.events.filter((e) => e.day === v.day),
+                    }}
+                  />
+                </section>
+              );
+            })}
+          </>
+        )}
+      />
     </>
   );
 }
@@ -424,7 +431,7 @@ function Results({ run }: { run: S["Run"] }) {
             : "Scripted discretionary path skips every third signal."}{" "}
           No selection attribution.
         </p>
-        <Plot key={path} values={book.values} />
+        <Plot key={path} path={path} paths={data.paths} />
         <details>
           <summary>Ledger events · {book.events.length}</summary>
           {book.events.slice(offset, offset + 10).map((e, i) => (

@@ -1,3 +1,4 @@
+import { navigate } from "./nav";
 import { test, expect, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 function stage(step: string) {
@@ -83,7 +84,7 @@ test("foreground receipt, correction and local controls", async ({
   await card.getByText("Save alerts").click();
   await expect(card.getByText("Policy 2 active")).toBeVisible();
   await snap(page, "alerts");
-  await page.getByRole("link", { name: "Today", exact: true }).first().click();
+  await navigate(page, "Alerts");
   await expect(card.getByText("Alert history")).toBeVisible();
   stage("crossing");
   const toast = page.locator(".signal-toast");
@@ -107,12 +108,10 @@ test("foreground receipt, correction and local controls", async ({
   stage("correction");
   await expect(toast).toContainText("Withdrawn");
   await toast.getByText("Hide").click();
-  await page
-    .getByRole("link", { name: "Research", exact: true })
-    .first()
-    .click();
+  await navigate(page, "Research");
+  await navigate(page, "Alerts");
   await expect(
-    card.getByRole("heading", { name: "Alert evidence" }),
+    card.getByRole("heading", { name: "Alert history" }),
   ).toBeVisible();
   const revised = card.getByRole("button", { name: /Withdrawn/ });
   await revised.press("Enter");
@@ -126,10 +125,7 @@ test("foreground receipt, correction and local controls", async ({
   await expect(dialog.getByRole("status")).toHaveText("dismissed");
   await page.keyboard.press("Escape");
   await expect(revised).toBeFocused();
-  await page
-    .getByRole("link", { name: "Settings", exact: true })
-    .first()
-    .click();
+  await navigate(page, "Settings");
   await expect(card.getByText("Save alerts")).toBeVisible();
   const pref = await (await page.request.get("/v1/alert-preferences")).json();
   await page.request.put("/v1/alert-preferences", {
@@ -151,11 +147,16 @@ test("foreground receipt, correction and local controls", async ({
 
 test("offline recovery and suppressed history", async ({ page, context }) => {
   stage("opening");
-  await page.goto("/");
+  await page.goto("/#alerts");
   const card = page.locator(".signal.card");
   await expect(card.getByText("Alert history")).toBeVisible();
   await context.setOffline(true);
-  await expect(card.getByRole("alert")).toContainText("Offline");
+  await expect(
+    page
+      .getByRole("alert")
+      .filter({ hasText: /Actions paused|Offline/ })
+      .first(),
+  ).toBeVisible();
   stage("disconnected");
   await context.setOffline(false);
   await expect(card.getByText("Disconnected", { exact: true })).toBeVisible();
@@ -180,7 +181,7 @@ test("slow reader skips a stale banner and can inspect a filing", async ({
   await card.getByLabel("Immediate channel").selectOption("foreground");
   await card.getByText("Save alerts").click();
   await expect(card.getByText("Policy 2 active")).toBeVisible();
-  await page.goto("/");
+  await page.goto("/#alerts");
   await expect(card.getByText("Alert history")).toBeVisible();
   // History can refresh while the duplicate frame is still being projected.
   // Wait for the actual delayed detail and a subsequent poll before checking UI.
@@ -226,7 +227,7 @@ test("returning to a visible tab silently resets an in-flight poll", async ({
   await card.getByLabel("Immediate channel").selectOption("foreground");
   await card.getByText("Save alerts").click();
   await expect(card.getByText("Policy 2 active")).toBeVisible();
-  await page.goto("/");
+  await page.goto("/#alerts");
   await expect(card.getByText("Alert history")).toBeVisible();
   let held = false;
   await page.route("**/v1/alerts/stream?*", async (route) => {
@@ -271,7 +272,7 @@ test("simultaneous foreground crossings remain individually accessible", async (
   await card.getByLabel("Immediate channel").selectOption("foreground");
   await card.getByText("Save alerts").click();
   await expect(card.getByText("Policy 2 active")).toBeVisible();
-  await page.goto("/");
+  await page.goto("/#alerts");
   await expect(card.getByText("Alert history")).toBeVisible();
   stage("pair");
   const toast = page.locator(".signal-toast");

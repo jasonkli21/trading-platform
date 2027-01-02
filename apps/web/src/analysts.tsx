@@ -1,3 +1,4 @@
+import { href } from "./routes";
 import { useState } from "react";
 import { useRemote, useApp, request, Loading, date, type S } from "./shared";
 import "./analysts.css";
@@ -5,7 +6,14 @@ import "./analysts.css";
 function Weekly({ id }: { id: number }) {
   const { data: n, error } = useRemote<S["NoteView"]>("analysts/" + id);
   const { open } = useApp();
-  if (!n) return <Loading error={error} />;
+  if (!n)
+    return (
+      <Loading
+        error={
+          error ? "Unknown analysis or display rights unavailable." : undefined
+        }
+      />
+    );
   function cite(x: S["EvidenceField"]) {
     open({
       title: x.issuer + " · " + x.period,
@@ -60,7 +68,14 @@ function Historical({ id }: { id: number }) {
     "analysts/" + id + "/study",
   );
   const { open } = useApp();
-  if (!n) return <Loading error={error} />;
+  if (!n)
+    return (
+      <Loading
+        error={
+          error ? "Unknown analysis or display rights unavailable." : undefined
+        }
+      />
+    );
   return (
     <>
       <h2>
@@ -96,6 +111,13 @@ function Historical({ id }: { id: number }) {
         <b>Insufficient evidence</b> · Exploratory, 60 sessions. Observed paired
         fills unavailable. No window selected. The 2025 search test stays
         sealed.
+      </p>
+      <p>
+        Rotation net{" "}
+        {Number(n.net) * 100 === 0 ? "0" : (Number(n.net) * 100).toFixed(2)}% ·{" "}
+        {n.controls
+          .map((x) => x.path + " " + (Number(x.net) * 100).toFixed(2) + "%")
+          .join(" · ")}
       </p>
       <div className="controls">
         {n.controls.map((x) => (
@@ -137,9 +159,9 @@ function Historical({ id }: { id: number }) {
         <summary>Study pins and limitations</summary>
         {n.proofs.map((x) => (
           <p key={x.id}>
-            <b>
+            <a href={href("Experiments", "study", x.id)}>
               {x.name} · {x.test}
-            </b>{" "}
+            </a>{" "}
             · {x.reason}
             <br />
             Study {x.id}
@@ -239,6 +261,7 @@ function Trace({ id, day }: { id: string; day: string }) {
 
 type Mode = S["AnalysisAction"]["mode"];
 export function Analysts({ page }: { page: string }) {
+  const useSupported = useApp().dashboard?.analysts;
   const [seq, refresh] = useState(0);
   const { data: d, error } = useRemote<S["AnalystStatus"]>(
     "analysts?offset=0&refresh=" + seq,
@@ -252,9 +275,11 @@ export function Analysts({ page }: { page: string }) {
   );
   function show(id: number) {
     select(id);
-    const url = new URL(location.href);
-    url.searchParams.set("note", String(id));
-    history.replaceState(null, "", url);
+    const target = href("Research", "note", id);
+    if (location.pathname + location.search + location.hash !== target) {
+      history.pushState({ entry: crypto.randomUUID() }, "", target);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    }
   }
   async function act(
     action: S["AnalysisAction"]["action"],
@@ -270,7 +295,14 @@ export function Analysts({ page }: { page: string }) {
         { id, action, mode },
         token,
       );
-      if (action === "run") show(result);
+      if (action === "run") {
+        select(result);
+        history.replaceState(
+          history.state,
+          "",
+          href("Research", "note", result),
+        );
+      }
       notify(
         action === "queue"
           ? "Queued for local analysis"
@@ -285,8 +317,15 @@ export function Analysts({ page }: { page: string }) {
       setBusy(false);
     }
   }
-  if (!d && error === "Isolated analyst workspace required") return null;
-  if (!d) return error ? <p role="alert">{error}</p> : null;
+  if (!d && error && !selected && !useSupported) return null;
+  if (!d)
+    return error ? (
+      <Loading error={error} />
+    ) : page === "Experiments" ? (
+      <div className="card pad study-loading" role="status">
+        Checking the study catalog…
+      </div>
+    ) : null;
   const notes = d.runs.filter((j) => j.state === "published" && j.revision);
   const active = d.runs.find((j) => ["queued", "running"].includes(j.state));
   const h = d.runs.find((j) => j.state === "published" && !j.revision);
@@ -340,7 +379,9 @@ export function Analysts({ page }: { page: string }) {
         {historicalId ? "Benchmark review" : "Supplier sales"}
       </div>
       {historicalId ? (
-        <Historical key={historicalId} id={historicalId} />
+        <div className="study-summary">
+          <Historical key={historicalId} id={historicalId} />
+        </div>
       ) : (
         <>
           <div className="controls">
@@ -488,7 +529,7 @@ export function CompanionLink({
   const { data } = useRemote<number | null>("analysts/link/" + source);
   return data ? (
     <p>
-      <a href={"?note=" + data + (study ? "#experiments" : "#research")}>
+      <a href={href(study ? "Experiments" : "Research", "note", data)}>
         {study
           ? "Open benchmark interpretation"
           : "Open separately dated research note"}

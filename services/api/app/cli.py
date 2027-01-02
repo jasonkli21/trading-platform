@@ -125,6 +125,8 @@ def main():
             db.run(
                 "update workspace set review_time=null,paper_time=null,simulated=null,heartbeat=null,duplicates=0"
             )
+            if db.one("select to_regclass('strategy_scope') t")["t"]:
+                db.run("update strategy_scope set owner=gen_random_uuid()")
     elif action == "seed":
         stage = args.arg or "corrected"
         if stage not in STAGES:

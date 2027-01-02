@@ -244,6 +244,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dashboard */
+        get: operations["dashboard_v1_dashboard_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dashboard/paths/{ident}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Paths */
+        get: operations["paths_v1_dashboard_paths__ident__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dashboard/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Market Series */
+        get: operations["market_series_v1_dashboard_series_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/datasets": {
         parameters: {
             query?: never;
@@ -1779,6 +1830,30 @@ export interface components {
             /** Vintage */
             vintage: string;
         };
+        /** Dashboard */
+        Dashboard: {
+            /** Analysts */
+            analysts: boolean;
+            /** Enabled */
+            enabled: boolean;
+            /** History */
+            history: boolean;
+            /** Investigation */
+            investigation: string | null;
+            /** Items */
+            items: components["schemas"]["Opportunity"][];
+            /** More */
+            more: boolean;
+            /**
+             * Paper
+             * Format: date-time
+             */
+            paper: string;
+            /** Published */
+            published: string[];
+            /** Weekly */
+            weekly: string | null;
+        };
         /** Dataset */
         Dataset: {
             /**
@@ -2408,6 +2483,24 @@ export interface components {
             /** Proposal */
             proposal: string;
         };
+        /** Mark */
+        Mark: {
+            /** Cash */
+            cash: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Drawdown */
+            drawdown: string;
+            /** Nav */
+            nav: string;
+            /** Receivable */
+            receivable: string;
+            /** Unsettled */
+            unsettled: string;
+        };
         /** Member */
         Member: {
             /** Effective */
@@ -2522,6 +2615,59 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** Observation */
+        Observation: {
+            /** Confirmed */
+            confirmed: string | null;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Event */
+            event: string;
+            /** Fields */
+            fields: {
+                [key: string]: string | null;
+            };
+            /** Released */
+            released: string | null;
+            /** Source */
+            source: string | null;
+            /** Value */
+            value: string | null;
+        };
+        /** Opportunity */
+        Opportunity: {
+            /** Alternative */
+            alternative?: string | null;
+            /** Direct */
+            direct?: string | null;
+            /**
+             * Expires
+             * Format: date-time
+             */
+            expires: string;
+            /** Explanation */
+            explanation?: number | null;
+            /** Exposure */
+            exposure?: string | null;
+            /** Fees */
+            fees?: string | null;
+            /**
+             * Proposal
+             * Format: uuid
+             */
+            proposal: string;
+            /** Ready */
+            ready: boolean;
+            /** Reason */
+            reason: string;
+            /** Status */
+            status: string;
+            /** Target */
+            target?: string | null;
+        };
         /** Options */
         Options: {
             /**
@@ -2602,6 +2748,25 @@ export interface components {
             digest: string;
             /** Sessions */
             sessions: number;
+        };
+        /** PathView */
+        PathView: {
+            /** Artifact */
+            artifact: string;
+            /** Decisions */
+            decisions: {
+                [key: string]: string;
+            };
+            /** Mode */
+            mode: string;
+            /** Paths */
+            paths: {
+                [key: string]: components["schemas"]["Mark"][];
+            };
+            /** Snapshot */
+            snapshot: string;
+            /** Study */
+            study: string;
         };
         /** Pending */
         "Pending-Input": {
@@ -3347,6 +3512,17 @@ export interface components {
             metrics: components["schemas"]["Metric"];
             /** Policy */
             policy: string;
+        };
+        /** Series */
+        Series: {
+            /** Asset */
+            asset: string;
+            /** Prices */
+            prices: components["schemas"]["Observation"][];
+            /** Quarters */
+            quarters: components["schemas"]["Observation"][];
+            /** Version */
+            version: number;
         };
         /** Signal */
         Signal: {
@@ -4449,6 +4625,93 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"][];
+                };
+            };
+        };
+    };
+    dashboard_v1_dashboard_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Dashboard"];
+                };
+            };
+        };
+    };
+    paths_v1_dashboard_paths__ident__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ident: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PathView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    market_series_v1_dashboard_series_get: {
+        parameters: {
+            query: {
+                day: string;
+                cutoff: string;
+                mode: "reconstructed" | "latest" | "observed";
+                asset: string;
+                version: number;
+                frozen?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Series"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

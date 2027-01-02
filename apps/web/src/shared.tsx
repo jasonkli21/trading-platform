@@ -7,7 +7,8 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { X, ArrowUpRight, FileText, CheckCircle2, Clock3 } from "lucide-react";
+import { X, ArrowUpRight, FileText, Clock3 } from "lucide-react";
+import { bind, workspace } from "./routes";
 import type { components } from "./schema";
 
 export type S = components["schemas"];
@@ -17,24 +18,60 @@ export type Watch = S["Version_Watchlist_"];
 export type Action = { title: string; content: ReactNode };
 export const Context = createContext<{
   data: Today;
+  dashboard?: S["Dashboard"];
+  offline: boolean;
+  epoch: number;
+
   reload: () => Promise<void>;
   open: (action: Action) => void;
   close: () => void;
   go: (page: string) => void;
 }>(null!);
 export const useApp = () => useContext(Context);
-export async function request<T>(
+const pending = new Map<string, Promise<unknown>>();
+let generation = 0;
+export function invalidate() {
+  generation++;
+  pending.clear();
+}
+export function request<T>(
   path: string,
   method = "GET",
   body?: unknown,
   rev?: number | string,
   key?: string,
 ): Promise<T> {
+  if (method !== "GET") return fetchOne<T>(path, method, body, rev, key);
+  if (!pending.has(path)) {
+    const result = fetchOne<T>(path).finally(() => {
+      if (pending.get(path) === result) pending.delete(path);
+    });
+    pending.set(path, result);
+  }
+  return pending.get(path) as Promise<T>;
+}
+async function fetchOne<T>(
+  path: string,
+  method = "GET",
+  body?: unknown,
+  rev?: number | string,
+  key?: string,
+): Promise<T> {
+  if (
+    method !== "GET" &&
+    (!navigator.onLine || document.querySelector(".disconnected"))
+  )
+    throw Error("Reconnect and refresh first.");
+  const start = generation;
   const response = await fetch("/v1/" + path, {
     method,
+    cache: "no-store",
+    signal: AbortSignal.timeout(path === "strategies" ? 210000 : 45000),
+
     headers: {
       "Content-Type": "application/json",
       "X-Research": "1",
+      ...(workspace() ? { "X-Workspace": workspace() } : {}),
       ...(rev === undefined ? {} : { "If-Match": String(rev) }),
       ...(method === "POST" || key !== undefined
         ? { "Idempotency-Key": key ?? crypto.randomUUID() }
@@ -42,6 +79,17 @@ export async function request<T>(
     },
     body: JSON.stringify(body),
   });
+  const id = response.headers.get("X-Workspace") ?? "";
+  if (start !== generation) throw Error("Session changed.");
+  if (
+    response.status === 401 ||
+    response.status === 403 ||
+    (workspace() && workspace() !== id && response.ok)
+  ) {
+    window.dispatchEvent(new Event("accesslost"));
+    throw Error("Owner or workspace changed. Reopen Today.");
+  }
+  if (path === "today" && response.ok) bind(id);
   if (!response.ok) {
     const error = await response.json().catch(() => null);
     throw new Error(
@@ -51,33 +99,46 @@ export async function request<T>(
           : "Unable to load this item. Please retry."),
     );
   }
-  return response.json();
+  const result = await response.json();
+  if (start !== generation) throw Error("Session changed.");
+  return result;
 }
 export function useRemote<T>(path: string) {
-  const [state, set] = useState<{ data?: T; error?: string }>({});
+  const { epoch } = useApp();
+  const [state, set] = useState<{ path?: string; data?: T; error?: string }>(
+    {},
+  );
   useEffect(() => {
+    if (!path) return;
     let alive = true;
-    set({});
     request<T>(path)
       .then((data) => {
-        if (alive) set({ data });
+        if (alive) set({ path, data });
       })
       .catch((e) => {
-        if (alive) set({ error: e.message });
+        if (alive) set({ path, error: e.message });
       });
     return () => {
       alive = false;
     };
-  }, [path]);
-  return state;
+  }, [path, epoch]);
+  return state.path === path ? state : {};
 }
 export function Loading({ error }: { error?: string }) {
-  return error ? <p role="alert">{error}</p> : <p role="status">Loading…</p>;
+  const { reload } = useApp();
+  return error ? (
+    <p role="alert">
+      {error} <button onClick={reload}>Retry</button>
+    </p>
+  ) : (
+    <p role="status">Loading…</p>
+  );
 }
 export function date(
   value?: string | null,
   zone = "America/Los_Angeles",
   day = false,
+  weekday = false,
 ) {
   if (!value) return "—";
   try {
@@ -90,6 +151,7 @@ export function date(
     month: day ? "long" : "short",
     day: "numeric",
     year: "numeric",
+    ...(weekday ? { weekday: "short" as const } : {}),
     ...(day
       ? { weekday: "long" }
       : { hour: "numeric", minute: "2-digit", timeZoneName: "short" }),
@@ -150,7 +212,7 @@ export function Badge({
 }) {
   return (
     <span className={"badge " + (warn ? "warn" : "")}>
-      {warn ? <Clock3 /> : <CheckCircle2 />}
+      {warn && <Clock3 />}
       {children}
     </span>
   );

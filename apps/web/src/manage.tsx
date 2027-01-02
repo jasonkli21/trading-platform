@@ -1,3 +1,4 @@
+import { href, locator } from "./routes";
 import { useState, type FormEvent } from "react";
 import { Plus, Pause, Play, Pencil, History, Trash2, Mail } from "lucide-react";
 import {
@@ -48,41 +49,57 @@ function Editor({
   const [funds, setFunds] = useState(w.funds.join(", "));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [keys] = useState(() => [crypto.randomUUID(), crypto.randomUUID()]);
+  const [keys] = useState(() => new Map<string, string>());
+  const [partial, savedList] = useState<Watch>();
+  function keyFor(path: string, body: unknown) {
+    const signature = JSON.stringify([path, body]);
+    const key = keys.get(signature) ?? crypto.randomUUID();
+    keys.set(signature, key);
+    return key;
+  }
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (busy) return;
     setBusy(true);
     setError("");
     try {
       let id = q.watchlist;
       if (!id || onlyList) {
+        const body = {
+          ...w,
+          funds: funds
+            .toUpperCase()
+            .split(/[,\s]+/)
+            .filter(Boolean),
+        };
         const saved = await request<Watch>(
           list ? "watchlists/" + list.id : "watchlists",
           list ? "PATCH" : "POST",
-          {
-            ...w,
-            funds: funds
-              .toUpperCase()
-              .split(/[,\s]+/)
-              .filter(Boolean),
-          },
+          body,
           list?.rev,
-          keys[0],
+          keyFor("list", body),
         );
         id = saved.id;
+        if (!onlyList) {
+          savedList(saved);
+          setQ({ ...q, watchlist: id });
+        }
       }
-      if (!onlyList)
+      if (!onlyList) {
+        const body = { ...q, watchlist: id };
         await request(
           question ? "questions/" + question.id : "questions",
           question ? "PATCH" : "POST",
-          { ...q, watchlist: id },
+          body,
           question?.rev,
-          keys[1],
+          keyFor("question", body),
         );
+      }
       await reload();
       close();
     } catch (err) {
       setError((err as Error).message);
+      await reload();
     } finally {
       setBusy(false);
     }
@@ -131,7 +148,16 @@ function Editor({
     );
   }
   return (
-    <form onSubmit={submit}>
+    <form
+      onSubmit={submit}
+      aria-describedby={error ? "editor-error" : undefined}
+    >
+      {partial && (
+        <p role="status">
+          Watchlist saved · {partial.spec.title}. The question is still
+          unconfirmed. Retry the question or review Watchlist.
+        </p>
+      )}
       {!onlyList && (
         <>
           <label>
@@ -151,6 +177,9 @@ function Editor({
               value={q.watchlist}
               onChange={(e) => setQ({ ...q, watchlist: e.target.value })}
             >
+              {partial && !data.watchlists.some((w) => w.id === partial.id) && (
+                <option value={partial.id}>{partial.spec.title}</option>
+              )}
               {data.watchlists.map((w) => (
                 <option value={w.id} key={w.id}>
                   {w.spec.title}
@@ -252,7 +281,22 @@ function Editor({
           </div>
         </>
       )}
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p role="alert" id="editor-error">
+          {error}{" "}
+          {error.includes("Changed elsewhere") && (
+            <button
+              type="button"
+              onClick={async () => {
+                await reload();
+                close();
+              }}
+            >
+              Reload and review
+            </button>
+          )}
+        </p>
+      )}
       <button className="primary" disabled={busy}>
         {onlyList
           ? "Save watchlist"
@@ -396,8 +440,30 @@ function Timeline({ id, cursor }: { id: string; cursor?: number }) {
   if (!data) return <Loading error={error} />;
   return (
     <>
+      {data.length > 1 && <p>Sales as reported · oldest to newest</p>}
+      {data.length > 1 && (
+        <div className="line">
+          {[...data].reverse().map((c) => (
+            <button
+              key={c.id}
+              onClick={() => {
+                const entry = document.getElementById(
+                  "claim-" + c.id,
+                ) as HTMLDetailsElement;
+                entry.open = true;
+                entry.querySelector("summary")?.focus();
+              }}
+            >
+              {date(c.at, app.preferences.spec.zone)} ·{" "}
+              {c.body.main.state === "verified"
+                ? signedChange(c.body)
+                : c.body.main.state}
+            </button>
+          ))}
+        </div>
+      )}
       {data.map((c) => (
-        <details key={c.id}>
+        <details id={"claim-" + c.id} key={c.id}>
           <summary>
             {date(c.at, app.preferences.spec.zone)} ·{" "}
             {c.body.main.state === "verified"
@@ -406,7 +472,8 @@ function Timeline({ id, cursor }: { id: string; cursor?: number }) {
             {c.superseded ? " · revised" : ""}
           </summary>
           <small>
-            Question v{c.rev} · Watchlist v{c.body.list_rev}
+            As known then · {date(c.at, app.preferences.spec.zone)} · Question v
+            {c.rev} · Watchlist v{c.body.list_rev}
           </small>
           <Finding body={c.body} />
         </details>
@@ -428,11 +495,74 @@ function signedChange(b: S["Body"]) {
     }) + "%"
   );
 }
-export function Research() {
+export function Research({ watch = false }: { watch?: boolean }) {
   const { data, open } = useApp();
+  const id = locator("question");
+  if (watch)
+    return (
+      <>
+        <Add />{" "}
+        <aside className="stack">
+          <div className="card pad">
+            <div className="row">
+              <h2>Watchlists</h2>
+              <button
+                className="icon"
+                aria-label="New watchlist"
+                onClick={() =>
+                  open({ title: "New watchlist", content: <Editor onlyList /> })
+                }
+              >
+                <Plus />
+              </button>
+            </div>
+            {data.watchlists.map((w) => (
+              <section key={w.id}>
+                <h3>
+                  {w.spec.title}
+                  {w.spec.paused ? " · Paused" : ""}
+                </h3>
+                <b>{w.spec.issuer.name}</b>
+                <small>CIK {w.spec.issuer.cik}</small>
+                <p>
+                  Peers · {w.spec.peers.map((p) => p.name).join(", ") || "None"}
+                </p>
+                <p>Funds · {w.spec.funds.join(", ") || "None"}</p>
+                {data.questions
+                  .filter((q) => q.spec.watchlist === w.id)
+                  .map((q) => (
+                    <p key={q.id}>
+                      <a href={href("Research", "question", q.id)}>
+                        {q.spec.title}
+                      </a>{" "}
+                      ·{" "}
+                      {q.spec.paused || w.spec.paused ? "Paused" : "Monitoring"}
+                      <small>
+                        Last finding{" "}
+                        {date(
+                          data.claims.find((c) => c.question === q.id)?.at,
+                          data.preferences.spec.zone,
+                        )}
+                      </small>
+                    </p>
+                  ))}
+                <Controls item={w} isList />
+              </section>
+            ))}
+          </div>
+          <div className="card pad">
+            <h3>Next checks</h3>
+            <Coverage items={data.coverage} full />
+          </div>
+        </aside>
+      </>
+    );
+  if (id && !data.questions.some((q) => q.id === id))
+    return <p role="alert">Question unavailable</p>;
   return (
-    <div className="layout">
+    <div className="stack">
       <div className="stack">
+        {data.questions.length > 0 && <Add />}
         {data.questions.length === 0 && (
           <div className="card pad">
             <h2>Start with a question</h2>
@@ -440,81 +570,54 @@ export function Research() {
             <Add first />
           </div>
         )}
-        {data.questions.map((q) => {
-          const list = data.watchlists.find((w) => w.id === q.spec.watchlist)!;
-          const c = data.claims.find((c) => c.question === q.id);
-          const paused = list.spec.paused || q.spec.paused;
-          return (
-            <article key={q.id} id={q.id} className="card pad">
-              <div className="row">
-                <span className="label">{list.spec.title}</span>
-                <Badge warn={paused}>{paused ? "Paused" : "Monitoring"}</Badge>
-              </div>
-              <h2>{q.spec.title}</h2>
-              <p>
-                Revenue {q.spec.supports} supports this question · every{" "}
-                {q.spec.cadence} min · {q.spec.horizon} day peer window ·{" "}
-                {q.spec.expiry} day expiry
-              </p>
-              <Controls item={q} />
-              {paused && (
-                <p className="notice">
-                  {list.spec.paused ? "Watchlist paused." : "Question paused."}{" "}
-                  Research history is preserved below.
+        {data.questions
+          .filter((q) => !id || q.id === id)
+          .map((q) => {
+            const list = data.watchlists.find(
+              (w) => w.id === q.spec.watchlist,
+            )!;
+            const c = data.claims.find((c) => c.question === q.id);
+            const paused = list.spec.paused || q.spec.paused;
+            return (
+              <article key={q.id} id={q.id} className="card pad">
+                <div className="row">
+                  <span className="label">{list.spec.title}</span>
+                  <Badge warn={paused}>
+                    {paused ? "Paused" : "Monitoring"}
+                  </Badge>
+                </div>
+                <h2>{q.spec.title}</h2>
+                <p>
+                  Revenue {q.spec.supports} supports this question · every{" "}
+                  {q.spec.cadence} min · {q.spec.horizon} day peer window ·{" "}
+                  {q.spec.expiry} day expiry
                 </p>
-              )}
-              {c && !paused && (
+                <Controls item={q} />
+                {paused && (
+                  <p className="notice">
+                    {list.spec.paused
+                      ? "Watchlist paused."
+                      : "Question paused."}{" "}
+                    Research history is preserved below.
+                  </p>
+                )}
+                {c && !paused && (
+                  <section>
+                    <div className="row">
+                      <span className="label">Latest finding</span>
+                      <small>{date(c.at, data.preferences.spec.zone)}</small>
+                    </div>
+                    <Finding body={c.body} issuer={list.spec.issuer.name} />
+                  </section>
+                )}
                 <section>
-                  <div className="row">
-                    <span className="label">Latest finding</span>
-                    <small>{date(c.at, data.preferences.spec.zone)}</small>
-                  </div>
-                  <Finding body={c.body} issuer={list.spec.issuer.name} />
+                  <h3>Evidence timeline</h3>
+                  <Timeline key={c?.id} id={q.id} />
                 </section>
-              )}
-              <section>
-                <h3>Evidence timeline</h3>
-                <Timeline key={c?.id} id={q.id} />
-              </section>
-            </article>
-          );
-        })}
+              </article>
+            );
+          })}
       </div>
-      <aside className="stack">
-        <div className="card pad">
-          <div className="row">
-            <h2>Watchlists</h2>
-            <button
-              className="icon"
-              aria-label="New watchlist"
-              onClick={() =>
-                open({ title: "New watchlist", content: <Editor onlyList /> })
-              }
-            >
-              <Plus />
-            </button>
-          </div>
-          {data.watchlists.map((w) => (
-            <section key={w.id}>
-              <h3>
-                {w.spec.title}
-                {w.spec.paused ? " · Paused" : ""}
-              </h3>
-              <b>{w.spec.issuer.name}</b>
-              <small>CIK {w.spec.issuer.cik}</small>
-              <p>
-                Peers · {w.spec.peers.map((p) => p.name).join(", ") || "None"}
-              </p>
-              <p>Funds · {w.spec.funds.join(", ") || "None"}</p>
-              <Controls item={w} isList />
-            </section>
-          ))}
-        </div>
-        <div className="card pad">
-          <h3>Next checks</h3>
-          <Coverage items={data.coverage} full />
-        </div>
-      </aside>
     </div>
   );
 }

@@ -1,13 +1,8 @@
+import { Scale } from "lucide-react";
 import { Recommendations } from "./recommendations";
 import { Strategies } from "./strategies";
-import {
-  useState,
-  useEffect,
-  useRef,
-  useCallback,
-  type ReactNode,
-} from "react";
-import { ArrowRight, Scale } from "lucide-react";
+import { useState, useEffect, useRef, useCallback } from "react";
+import { href, locator } from "./routes";
 import { useApp, request, Loading, money, date, Badge, type S } from "./shared";
 import { Workbench, Percent, Track } from "./trials";
 import "./paper.css";
@@ -619,14 +614,8 @@ function Portfolio({ desk }: { desk: S["Desk"] }) {
   );
 }
 
-export function Paper({
-  page,
-  children,
-}: {
-  page: string;
-  children?: ReactNode;
-}) {
-  const { data } = useApp();
+export function Paper({ page }: { page: string }) {
+  const { data, dashboard } = useApp();
   const [desk, setDesk] = useState<S["Desk"]>();
   const [error, setError] = useState("");
   const refresh = useCallback(async (alive: () => boolean) => {
@@ -651,7 +640,6 @@ export function Paper({
     return (
       <>
         <Loading error={error} />
-        {children}
       </>
     );
   const priority = (p: S["Proposal"]) =>
@@ -665,55 +653,68 @@ export function Paper({
             ? 4
             : 2;
   const cards = [...desk.proposals].sort((a, b) => priority(a) - priority(b));
-  const top = cards[0];
-  if (page === "Today")
+  const id = locator("proposal");
+  const independent = cards.filter(
+    (c) => !dashboard?.published.includes(c.id) && (!id || c.id === id),
+  );
+  if (id && !independent.length)
     return (
-      <>
-        {top && (
-          <a className="notice row" href="#decisions">
-            <Scale />
-            Paper only · {top.status} · {top.stage} · {top.session} ·{" "}
-            {top.body.reason ||
-              (top.status === "action"
-                ? "Review by " + date(top.expires)
-                : "Open journal")}
-            <ArrowRight />
-          </a>
-        )}
-        {children}
-      </>
+      <p role="alert">
+        Resource unavailable. Open the current recommendations.
+      </p>
     );
+  if (page === "Strategies")
+    return dashboard?.history ? (
+      <Strategies />
+    ) : (
+      <p>
+        Use the historical workspace to inspect or fork a strategy.{" "}
+        <a href={href("Experiments")}>Monthly trials</a>
+      </p>
+    );
+  const journal = independent.map((c) => <Card key={c.id} c={c} desk={desk} />);
   return (
     <div className="paper stack">
-      <div className="line muted">
-        <Badge warn>Local only</Badge> Paper clock ·{" "}
-        {date(desk.now, "America/New_York")} · Connected review on hold
-        {!desk.enabled && " · Paused"}
-      </div>
+      {!desk.enabled && (
+        <span className="notice">Paper work paused · read only</span>
+      )}
       {page === "Portfolio" ? (
         <Recommendations page={page}>
           <Portfolio desk={desk} />
         </Recommendations>
+      ) : page === "Paper trading" ? (
+        <Recommendations page={page}>
+          <p>Fictional statements · no live connection</p>
+        </Recommendations>
       ) : page === "Decisions" ? (
-        cards.length ? (
-          <Recommendations page={page}>
-            {cards.map((c) => (
-              <Card key={c.id} c={c} desk={desk} />
-            ))}
-          </Recommendations>
-        ) : (
-          <div className="card pad">
-            <h2>No monthly evaluations yet</h2>
-            <p>
-              Set up a <a href="#portfolio">fictional portfolio</a>, then
-              register an <a href="#experiments">experiment</a>. The paper
-              worker evaluates after the last trading session each month.
-            </p>
-          </div>
-        )
+        <>
+          <span className="label">Recommendations</span>
+          {id ? (
+            journal
+          ) : (
+            <Recommendations page={page}>
+              {independent.length > 0 &&
+                (dashboard?.published.length ? (
+                  <details>
+                    <summary>Independent paper journal</summary>
+                    {journal}
+                  </details>
+                ) : (
+                  journal
+                ))}
+              {!cards.length && !locator("explanation") && (
+                <section className="card pad">
+                  <h2>No monthly evaluations yet</h2>Set up a{" "}
+                  <a href="/#portfolio">fictional portfolio</a>, then register
+                  an <a href="/#experiments">experiment</a>.
+                </section>
+              )}
+            </Recommendations>
+          )}
+        </>
       ) : (
         <>
-          <Strategies />
+          {dashboard?.history && <Strategies />}
           <Workbench desk={desk} />
         </>
       )}

@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { request, useRemote, Loading, date, type S } from "./shared";
+import { authority, useComparison } from "./comparison";
+import { href, locator } from "./routes";
+import { useState, type ReactNode } from "react";
+import { useApp, useRemote, Loading, date, type S } from "./shared";
 import "./recommendations.css";
 
 type Explanation = S["Explanation"];
@@ -14,7 +16,7 @@ const signed = (n: string) => (Number(n) > 0 ? "+" : "") + usd(n);
 const pct = (n: string, places = 2) =>
   Number((Number(n) * 100).toFixed(places)) + "%";
 const link = (id: number, page = "decisions") =>
-  "?explanation=" + id + "#" + page;
+  href(page === "decisions" ? "Decisions" : "Portfolio", "explanation", id);
 const issuerNames: Record<string, string> = {
   meridian: "Meridian Silicon",
   atlas: "Atlas",
@@ -80,8 +82,232 @@ function Breakdown({
   );
 }
 
+function Correlations({ w }: { w: S["Window"] }) {
+  const [pair, pick] = useState("WORLD/CHIPS");
+  const funds = ["WORLD", "CHIPS", "CASHX"];
+  const v = w.correlations[pair];
+  if (w.gaps.length || w.eligible !== 60)
+    return (
+      <p>
+        Correlation withheld · gaps{" "}
+        {w.gaps.join(", ") || "in the common return window"}.
+      </p>
+    );
+  return (
+    <section>
+      <h3>Daily co-movement</h3>
+      <p>
+        60 aligned returns · {w.days[0]} to {w.days.at(-1)} · Pearson
+        coefficient from −1 to +1. A flat series has no defined correlation.
+      </p>
+      <div
+        className="scroll"
+        tabIndex={0}
+        role="region"
+        aria-label="Correlation matrix · scroll for pairs"
+      >
+        <table className="matrix">
+          <thead>
+            <tr>
+              <th>Pair</th>
+              {funds.map((f) => (
+                <th key={f}>{f}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {funds.map((f, i) => (
+              <tr key={f}>
+                <th>{f}</th>
+                {funds.map((g, j) => {
+                  const id = i < j ? f + "/" + g : g + "/" + f,
+                    value = w.correlations[id];
+                  return (
+                    <td key={g}>
+                      {i === j ? (
+                        "—"
+                      ) : (
+                        <button
+                          aria-pressed={pair === id}
+                          aria-label={
+                            f + " with " + g + " " + (value ?? "undefined")
+                          }
+                          onClick={() => pick(id)}
+                        >
+                          {value == null ? "n/a" : Number(value).toFixed(2)}
+                        </button>
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p role="status">
+        {pair} · {v ?? "Undefined (flat leg)"}
+      </p>
+    </section>
+  );
+}
+
+function Scenarios({
+  a,
+  basis,
+  o,
+}: {
+  a: S["Analysis"];
+  basis: "ideal" | "funded";
+  o: Options;
+}) {
+  const [other, choose] = useState(1);
+  const scale = Math.max(
+    1,
+    ...a.cases.map((c) => Number(c[basis].sectors.chips)),
+  );
+  const [pinned, pin] = useState(0);
+  const selected = a.cases[pinned][basis];
+  const shocks = {
+    sector: "Sector " + o.shock_bp / 100 + "%",
+    rebound: "Rebound +20%",
+    wrapper: "CHIPS only",
+    rates: "Bills " + o.rate_bp + " bp",
+  };
+  const rows = a.cases.map((c) => {
+    const x = c[basis],
+      partial = Number(x.coverage) < 1 ? "At least " : "";
+    return [
+      pct(x.direct.CHIPS, 4),
+      usd(x.chips.CHIPS),
+      usd(x.chips.WORLD),
+      partial + usd(x.sectors.chips),
+      partial + pct(x.chip_weight, 4),
+      ...Object.keys(shocks).map((k) => {
+        const v = c.impacts[basis][k];
+        return v ? (
+          <>
+            {signed(v.delta)}
+            <small>{pct(v.fraction)}</small>
+            <small>
+              {v.difference === null
+                ? "Difference unavailable"
+                : signed(v.difference) + " vs base"}
+            </small>
+          </>
+        ) : (
+          "Unknown"
+        );
+      }),
+      c.plan ? usd(c.plan.cost, 4) : "—",
+    ];
+  });
+  return (
+    <section>
+      <h3>Semiconductor contributions</h3>
+      <small>
+        From zero to {usd(scale)} · solid CHIPS then striped WORLD. Select a mix
+        to see its known contributions.
+      </small>
+      {a.cases.map((c, i) => {
+        const x = c[basis];
+        return (
+          <button
+            className="contribution"
+            key={c.name}
+            aria-pressed={pinned === i}
+            onClick={() => pin(i)}
+          >
+            {c.name}
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 300 14"
+              preserveAspectRatio="none"
+            >
+              <defs>
+                <pattern
+                  id={"stripe" + i}
+                  width="5"
+                  height="5"
+                  patternUnits="userSpaceOnUse"
+                >
+                  <rect width="5" height="5" fill="#35579B" />
+                  <path d="M0 0L5 5" stroke="white" />
+                </pattern>
+              </defs>
+              <rect
+                width={(300 * Number(x.chips.CHIPS)) / scale}
+                height="14"
+                fill="#14574d"
+              />
+              <rect
+                x={(300 * Number(x.chips.CHIPS)) / scale}
+                width={(300 * Number(x.chips.WORLD)) / scale}
+                height="14"
+                fill={"url(#stripe" + i + ")"}
+              />
+            </svg>
+            {Number(x.coverage) < 1 ? "≥ " : ""}
+            {usd(x.sectors.chips)}
+          </button>
+        );
+      })}
+      <p aria-live="polite">
+        {a.cases[pinned].name} · {usd(selected.chips.CHIPS)} direct +{" "}
+        {usd(selected.chips.WORLD)} through WORLD · {pct(selected.coverage)}{" "}
+        known
+      </p>
+      <label className="small-choice">
+        Against unchanged
+        <select value={other} onChange={(e) => choose(+e.target.value)}>
+          {a.cases.slice(1).map((c, i) => (
+            <option key={i} value={i + 1}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <table className="scenarios">
+        <thead>
+          <tr>
+            <th>USD</th>
+            {a.cases.map((c, i) => (
+              <th key={c.name} className={i && other !== i ? "wide-only" : ""}>
+                {c.name}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {[
+            "CHIPS",
+            "Direct",
+            "Through WORLD",
+            "Total sector",
+            "Sector weight",
+            ...Object.values(shocks),
+            "Plan fees",
+          ].map((label, j) => (
+            <tr key={label}>
+              <th>{label}</th>
+              {rows.map((r, i) => (
+                <td
+                  key={i}
+                  data-case={a.cases[i].name}
+                  className={i && other !== i ? "wide-only" : ""}
+                >
+                  {r[j]}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
 function Comparison({ a, o }: { a: S["Analysis"]; o: Options }) {
-  const [basis, setBasis] = useState<"ideal" | "funded">("funded");
+  const [basis, setBasis] = useState<"ideal" | "funded">("ideal");
   const w = a.window;
   const incompleteComposition = Number(a.cases[0].ideal.coverage) < 1;
   return (
@@ -100,55 +326,11 @@ function Comparison({ a, o }: { a: S["Analysis"]; o: Options }) {
         </label>
       </div>
       <p>
-        USD change from {usd(a.cases[0].ideal.nav)}. Each column is a separate
-        shock. The rate shift applies once.
+        USD change from {usd(a.cases[0].ideal.nav)}. Each shock is independent.
+        The rate shift applies once. Plan fees are included only in funded
+        values.
       </p>
-      <div className="scroll" tabIndex={0}>
-        <table>
-          <thead>
-            <tr>
-              <th>Choice</th>
-              <th>CHIPS</th>
-              <th>Total sector</th>
-              <th>Sector {o.shock_bp / 100}%</th>
-              <th>Rebound +20%</th>
-              <th>CHIPS only</th>
-              <th>Bills {o.rate_bp} bp</th>
-            </tr>
-          </thead>
-          <tbody>
-            {a.cases.map((c) => {
-              const x = c[basis];
-              return (
-                <tr key={c.name}>
-                  <th>{c.name}</th>
-                  <td>{pct(x.direct.CHIPS, 4)}</td>
-                  <td>
-                    {Number(x.coverage) < 1 && "At least "}
-                    {pct(x.chip_weight, 4)}
-                    <small>{usd(x.sectors.chips)}</small>
-                  </td>
-                  {["sector", "rebound", "wrapper", "rates"].map((k) => {
-                    const v = c.impacts[basis][k];
-                    return (
-                      <td key={k}>
-                        {v ? (
-                          <>
-                            {signed(v.delta)}
-                            <small>{pct(v.fraction)}</small>
-                          </>
-                        ) : (
-                          "Unknown"
-                        )}
-                      </td>
-                    );
-                  })}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <Scenarios a={a} basis={basis} o={o} />
       <div className="mixes">
         {a.cases.map((c) => {
           const x = c[basis];
@@ -209,6 +391,7 @@ function Comparison({ a, o }: { a: S["Analysis"]; o: Options }) {
           );
         })}
       </div>
+      <Correlations w={w} />
       <details>
         <summary>
           Risk and shock assumptions · {w.eligible}/60 common returns
@@ -380,6 +563,9 @@ function History({ id, withheld }: { id: number; withheld: boolean }) {
                   </p>
                 ))}
               <p>
+                {b.frozen !== null &&
+                  Number(b.frozen) === Number(b.result.equity) &&
+                  "The observed cash and remaining positions sum to the same value as leaving the original units untouched. The strategy, timing, owner and execution effects offset against unchanged. "}
                 Window {b.result.start} to {b.result.end}. The policy sizes
                 again at the close. The model uses the later open. Timing
                 measures those clocks, independently of owner deferrals.
@@ -424,7 +610,11 @@ function History({ id, withheld }: { id: number; withheld: boolean }) {
             <summary>Reconciliation history</summary>
             {data.books.map((row) => (
               <p key={row.revision}>
-                v{row.revision} · {date(row.at)} · {usd(row.result.equity)} ·{" "}
+                v{row.revision} · {date(row.at)} ·{" "}
+                {row.observed
+                  .map((r) => r.asset + " at " + usd(r.price))
+                  .join(", ")}{" "}
+                · {usd(row.result.equity)} ·{" "}
                 {row.matched
                   ? "Matched"
                   : row.result.gaps.join(" · ") || "No proposal match"}
@@ -465,93 +655,25 @@ function History({ id, withheld }: { id: number; withheld: boolean }) {
   );
 }
 
-const initial: Options = {
-  chips_bp: 1200,
-  shock_bp: -3000,
-  rate_bp: 200,
-  choice: "resize",
-};
 function Review({ source, page }: { source: Explanation; page: string }) {
-  const [d, set] = useState(source),
-    [form, edit] = useState(initial),
-    [applied, apply] = useState(initial);
-  const [reason, explain] = useState(""),
-    [busy, wait] = useState(false),
-    [error, fail] = useState(""),
-    [stale, block] = useState(false);
-  const [ready, preview] = useState(false);
-  const retry = useRef({ payload: "", key: "" });
-  const path = "recommendations/" + d.id;
-  useEffect(() => {
-    let live = true;
-    async function check() {
-      try {
-        const fresh = await request<Explanation>(path);
-        if (
-          live &&
-          (fresh.token !== source.token ||
-            fresh.current !== source.current ||
-            !!fresh.context !== !!source.context ||
-            fresh.card.version !== source.card.version ||
-            fresh.card.status !== source.card.status)
-        )
-          block(true);
-      } catch {
-        if (live) block(true);
-      }
-    }
-    const timer = setInterval(check, 10000);
-    window.addEventListener("focus", check);
-    return () => {
-      live = false;
-      clearInterval(timer);
-      window.removeEventListener("focus", check);
-    };
-  }, [path, source]);
-  async function send(confirm: boolean) {
-    if (busy) return;
-    wait(true);
-    fail("");
-    try {
-      if (confirm) {
-        const body = { options: applied, reason, token: d.token };
-        const payload = JSON.stringify(body);
-        if (retry.current.payload !== payload)
-          retry.current = { payload, key: crypto.randomUUID() };
-        await request(
-          path + "/review",
-          "POST",
-          body,
-          d.card.version,
-          retry.current.key,
-        );
-        history.replaceState(null, "", link(d.id));
-        location.reload();
-      } else {
-        const fresh = await request<Explanation>(
-          path + "/compare",
-          "POST",
-          form,
-        );
-        if (
-          (source.allowed && !fresh.allowed) ||
-          fresh.card.version !== source.card.version
-        ) {
-          block(true);
-          return;
-        }
-        set(fresh);
-        apply(form);
-        preview(true);
-      }
-    } catch (e) {
-      fail((e as Error).message);
-      if (confirm && /changed|refresh|paused/i.test((e as Error).message))
-        block(true);
-    } finally {
-      wait(false);
-    }
-  }
+  const {
+    d,
+    form,
+    edit,
+    applied,
+    ready,
+    reason,
+    explain,
+    stale,
+    error,
+    busy,
+    send,
+    unknown,
+    reconcile,
+    changed,
+    preview,
+  } = useComparison(source);
+  const { data, reload, offline } = useApp();
   const { card, analysis: a, dependencies: p } = d;
   const n = stale ? null : d.context;
   const signal = card.body.signal;
@@ -560,12 +682,12 @@ function Review({ source, page }: { source: Explanation; page: string }) {
     return (
       <div className="stack recommendation">
         <section className="card pad">
-          <h2>Fictional paper · {card.status}</h2>
+          <h2>Paper only · {card.status}</h2>
           <p>
             {card.body.reason || "Comparison unavailable for this revision."}
           </p>
           {d.prior && <a href={link(d.prior)}>Earlier explanation</a>}
-          {d.next && <a href={link(d.next)}>Replacement explanation</a>}
+          {d.next && <a href={link(d.next)}>Open replacement</a>}
         </section>
         <History id={d.id} withheld={stale || !n} />
       </div>
@@ -582,7 +704,7 @@ function Review({ source, page }: { source: Explanation; page: string }) {
       <article className="card">
         <div className="cover">
           <span className="label">
-            Fictional paper · {card.status} · October{" "}
+            Paper only · {card.status} · {card.session}{" "}
             {card.rev > 1 ? "correction" : "review"}
           </span>
           <h2>
@@ -590,7 +712,7 @@ function Review({ source, page }: { source: Explanation; page: string }) {
               ? "Inside the Practice portfolio"
               : card.body.status === "hold"
                 ? "Hold CHIPS at " + pct(signal.sector)
-                : (d.allowed
+                : (d.allowed && !stale
                     ? "Reduce CHIPS from "
                     : "Original plan · reduce CHIPS from ") +
                   pct(current.ideal.direct.CHIPS) +
@@ -602,10 +724,15 @@ function Review({ source, page }: { source: Explanation; page: string }) {
               ? "Partial coverage · at least "
               : ""}
             {pct(current.ideal.chip_weight)} semiconductor exposure at cutoff →{" "}
-            {pct(rule.funded.chip_weight, 4)} under the rule. Estimated fees{" "}
-            {usd(rule.plan?.cost ?? 0)}.
+            {pct(rule.ideal.chip_weight)} before fees. Monthly close{" "}
+            {Number(signal.last)} vs ten-month mean {Number(signal.mean)}.
+            Balance to CASHX. Estimated fees {usd(rule.plan?.cost ?? 0)}.
           </p>
-          <strong>Deadline {date(card.expires, "America/New_York")}</strong>
+          <strong>
+            Deadline{" "}
+            {date(card.expires, data.preferences.spec.zone, false, true)} ·{" "}
+            {date(card.expires, "America/New_York")}
+          </strong>
           <p>
             {p.run
               ? "Insufficient strategy evidence. " +
@@ -616,20 +743,26 @@ function Review({ source, page }: { source: Explanation; page: string }) {
                   ? " eligible month."
                   : " eligible months.")
               : "Insufficient strategy evidence. Trial unavailable."}{" "}
-            {rule.impacts.funded.rebound &&
-              Number(rule.impacts.funded.rebound.difference) < 0 &&
+            {rule.impacts.ideal.rebound &&
+              Number(rule.impacts.ideal.rebound.difference) < 0 &&
               "A 20% rebound would leave the rule " +
-                usd(-Number(rule.impacts.funded.rebound.difference)) +
-                " behind unchanged holdings."}
+                usd(-Number(rule.impacts.ideal.rebound.difference)) +
+                " behind unchanged before fees."}
           </p>
         </div>
         <div className="pad">
           <div className="line">
+            <button
+              className="primary"
+              onClick={() => document.getElementById("comparison")?.focus()}
+            >
+              {portfolio || !d.allowed ? "Compare options" : "Review response"}
+            </button>
             <a href={link(d.id, portfolio ? "decisions" : "portfolio")}>
               {portfolio ? "Review decision" : "Explore portfolio"}
             </a>
             {d.prior && <a href={link(d.prior)}>Earlier explanation</a>}
-            {d.next && <a href={link(d.next)}>Replacement explanation</a>}
+            {d.next && <a href={link(d.next)}>Open replacement</a>}
             <button
               onClick={() =>
                 document.getElementById("responses")?.scrollIntoView()
@@ -643,12 +776,32 @@ function Review({ source, page }: { source: Explanation; page: string }) {
               Historical explanation. Responses stay with the original proposal.
             </p>
           )}
+          {card.status === "expired" && (
+            <p>
+              Deadline passed. Silence is neither a skip nor evidence of
+              attention.
+            </p>
+          )}
           {card.events.map((e, i) => (
-            <div key={i}>
+            <div
+              id={i === card.events.length - 1 ? "receipt" : undefined}
+              tabIndex={-1}
+              className="receipt"
+              key={i}
+            >
               <h3>
                 Recorded {e.choice} · {date(e.at)}
               </h3>
+              <p>
+                Paper response recorded. No fill was created.{" "}
+                {e.body.target_weight
+                  ? "Direct " + pct(String(e.body.target_weight))
+                  : ""}
+              </p>
               <p>{String(e.body.reason ?? "")}</p>
+              <a href={href("Paper trading", "explanation", d.id)}>
+                View outcomes
+              </a>
               <Data title="Journal receipt and chosen estimate" value={e} />
             </div>
           ))}
@@ -707,7 +860,7 @@ function Review({ source, page }: { source: Explanation; page: string }) {
                     {n.cards.map((c) => (
                       <p key={c.analyst}>{c.text}</p>
                     ))}
-                    <a href={"?note=" + p.note + "#research"}>
+                    <a href={href("Research", "note", p.note)}>
                       Open verified sources and both shipment accounts
                     </a>
                   </>
@@ -723,13 +876,9 @@ function Review({ source, page }: { source: Explanation; page: string }) {
             incompleteComposition={Number(current.ideal.coverage) < 1}
           />
           {portfolio && (
-            <button
-              onClick={() =>
-                document.getElementById("activity")?.scrollIntoView()
-              }
-            >
+            <a href={href("Paper trading", "explanation", d.id)}>
               Find activity and statements
-            </button>
+            </a>
           )}
           <Data title="Source revisions and composition" value={p} />
           {portfolio && (
@@ -742,36 +891,26 @@ function Review({ source, page }: { source: Explanation; page: string }) {
       </article>
       <section className="card pad">
         <form
+          id="comparison"
+          tabIndex={-1}
           onSubmit={(e) => {
             e.preventDefault();
             void send(false);
           }}
         >
-          <fieldset disabled={busy || stale}>
+          <fieldset disabled={busy || stale || unknown}>
             <legend>Compare without recording</legend>
             {(["chips_bp", "shock_bp", "rate_bp"] as const).map((key, i) => (
               <label key={key}>
                 {["Resize CHIPS (%)", "Sector shock (%)", "Rate shift (bp)"][i]}
                 <input
-                  type="number"
-                  step={i === 2 ? 1 : 0.01}
-                  min={[0, -100, -1000][i]}
-                  max={[20, 100, 1000][i]}
+                  inputMode={i === 2 ? "numeric" : "decimal"}
                   required
-                  value={
-                    Number.isNaN(form[key])
-                      ? ""
-                      : form[key] / (i === 2 ? 1 : 100)
-                  }
-                  onChange={(e) => {
-                    preview(false);
-                    edit({
-                      ...form,
-                      [key]: Math.round(
-                        e.target.valueAsNumber * (i === 2 ? 1 : 100),
-                      ),
-                    });
-                  }}
+                  maxLength={9}
+                  value={form[key]}
+                  aria-invalid={!!error}
+                  aria-describedby={error ? "comparison-error" : undefined}
+                  onChange={(e) => edit({ ...form, [key]: e.target.value })}
                 />
               </label>
             ))}
@@ -789,21 +928,55 @@ function Review({ source, page }: { source: Explanation; page: string }) {
                   }}
                 >
                   {["resize", "follow", "defer", "skip"].map((k) => (
-                    <option key={k}>{k}</option>
+                    <option key={k} value={k}>
+                      {k === "follow"
+                        ? "Follow rule"
+                        : k[0].toUpperCase() + k.slice(1)}
+                    </option>
                   ))}
                 </select>
               </label>
             )}
-            <button className="primary">Update comparison</button>
+            <button className="primary">
+              {busy ? "Checking…" : "Update comparison"}
+            </button>
           </fieldset>
         </form>
-        {error && <p role="alert">{error}</p>}
+        {!portfolio && d.allowed && (
+          <p>
+            Preview before recording a response. Defer keeps the deadline. Skip
+            records a choice. Doing nothing leaves no response.
+          </p>
+        )}
+        {error && (
+          <p role="alert" id="comparison-error">
+            {error}
+          </p>
+        )}
+        {unknown && (
+          <button disabled={busy} onClick={reconcile}>
+            Check journal
+          </button>
+        )}
+        {changed && (
+          <strong role="status">
+            Previous comparison · {applied.chips_bp / 100}% direct
+          </strong>
+        )}
+        {!changed && (
+          <strong role="status">
+            Resize at {applied.chips_bp / 100}% ·{" "}
+            {usd(resize.ideal.sectors.chips)}{" "}
+            {Number(resize.ideal.coverage) < 1 ? "known" : ""} ideal sector
+            exposure
+          </strong>
+        )}
         {stale && (
           <p role="alert">
             Inputs changed or unavailable. This preview is frozen.{" "}
             <button
-              onClick={() => {
-                history.replaceState(null, "", "/#decisions");
+              onClick={async () => {
+                await reload();
                 location.reload();
               }}
             >
@@ -811,7 +984,7 @@ function Review({ source, page }: { source: Explanation; page: string }) {
             </button>
           </p>
         )}
-        {ready && d.allowed && !portfolio && (
+        {ready && d.allowed && !portfolio && !stale && (
           <section className="notice">
             <h3>
               Confirm {applied.choice} · revision {card.rev} · version{" "}
@@ -824,7 +997,7 @@ function Review({ source, page }: { source: Explanation; page: string }) {
                 ? "Deferral keeps the original deadline."
                 : ""}{" "}
               Review by {date(card.expires, "America/New_York")}. No fill is
-              recorded.
+              recorded. A sector rebound can favor unchanged holdings.
             </p>
             {chosen.plan && <Legs plan={chosen.plan} />}
             {d.error ? (
@@ -836,16 +1009,18 @@ function Review({ source, page }: { source: Explanation; page: string }) {
                   <textarea
                     value={reason}
                     maxLength={500}
-                    disabled={busy || stale}
+                    disabled={busy || stale || unknown}
                     onChange={(e) => explain(e.target.value)}
                   />
                 </label>
                 <button
-                  disabled={busy || stale || !d.token}
+                  className="primary"
+                  disabled={busy || stale || offline || !d.token}
                   onClick={() => send(true)}
                 >
                   Confirm paper {applied.choice}
-                </button>
+                </button>{" "}
+                <button onClick={() => preview(false)}>Back to editing</button>
               </>
             )}
           </section>
@@ -861,8 +1036,12 @@ function Review({ source, page }: { source: Explanation; page: string }) {
 
 function Exact({ id, page }: { id: number; page: string }) {
   const { data, error } = useRemote<Explanation>("recommendations/" + id);
-  return data ? (
-    <Review source={data} page={page} />
+  return data && data.id === id ? (
+    page === "Paper trading" ? (
+      <History id={id} withheld={!data.context} />
+    ) : (
+      <Review key={authority(data)} source={data} page={page} />
+    )
   ) : (
     <Loading error={error} />
   );
@@ -874,24 +1053,17 @@ export function Recommendations({
   page: string;
   children: ReactNode;
 }) {
-  const { data, error } = useRemote<number[]>("recommendations");
-  const selected = new URLSearchParams(location.search).get("explanation");
-  if (selected !== null && !/^[1-9]\d{0,14}$/.test(selected))
-    return <p role="alert">Unknown explanation</p>;
-  if (!data) return <Loading error={error} />;
-  const id = selected === null ? data[0] : Number(selected);
+  const { dashboard } = useApp();
+  const id =
+    Number(locator("explanation")) ||
+    dashboard?.items.find((i) => i.explanation)?.explanation;
   if (!id) return children;
+  if (!Number.isSafeInteger(id))
+    return <p role="alert">Resource unavailable</p>;
   return (
     <>
-      <Exact key={page + id} id={id} page={page} />
-      {page === "Portfolio" ? (
-        children
-      ) : (
-        <details>
-          <summary>Independent paper journal</summary>
-          {children}
-        </details>
-      )}
+      <Exact key={page + id} page={page} id={id} />
+      {children}
     </>
   );
 }

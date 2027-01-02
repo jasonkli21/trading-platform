@@ -1,3 +1,4 @@
+import { locator } from "./routes";
 import { CompanionLink } from "./analysts";
 import { useEffect, useState } from "react";
 import { ArrowRight, CalendarDays } from "lucide-react";
@@ -167,6 +168,11 @@ function Candidate({
               ? "Dismissed · " + String(choice.body.reason)
               : "Off watchlist"}
       </p>
+      {action === "add" && (
+        <p>
+          Effective {date(choice.at)} · <a href="/#watchlist">Open watchlist</a>
+        </p>
+      )}
       {action !== "add" && (
         <>
           {accept ? (
@@ -220,11 +226,13 @@ function Candidate({
   );
 }
 
-function Research({ desk }: { desk: Desk }) {
+function Research({ desk, discover }: { desk: Desk; discover: boolean }) {
   const { open } = useApp();
-  const [ref, setRef] = useState("");
-  const run =
-    desk.investigations.find((i) => i.digest === ref) ?? desk.investigations[0];
+  const [ref, setRef] = useState(locator("investigation") ?? "");
+  const run = ref
+    ? desk.investigations.find((i) => i.digest === ref)
+    : desk.investigations[0];
+  if (ref && !run) return <p role="alert">Investigation unavailable</p>;
   const hits = desk.screens.flatMap((r) =>
     r.body.candidates.map((c) => ({ c, r })),
   );
@@ -238,8 +246,8 @@ function Research({ desk }: { desk: Desk }) {
   });
   const archived = hits.filter((h) => !active.includes(h));
   return (
-    <div className="layout">
-      {run && (
+    <div className="stack">
+      {!discover && run && (
         <article className="card pad">
           <div className="label">Investigation · {date(run.at)}</div>
           <h2>{run.body.title}</h2>
@@ -272,51 +280,55 @@ function Research({ desk }: { desk: Desk }) {
           </p>
         </article>
       )}
-      <aside className="card pad">
-        <div className="label">Discovery</div>
-        <h2>Screen queue</h2>
-        <p>
-          Absolute spread ≥ 3 pp or material filing. Ranked by number of hits,
-          then spread magnitude.
-        </p>
-        {!desk.screens.length && <p>No completed screen yet.</p>}
-        {active.map(({ r, c }) => (
-          <Candidate key={r.digest + c.id} item={c} run={r} desk={desk} />
-        ))}
-        {desk.screens.length > 0 && !active.length && (
-          <p>No open candidates.</p>
-        )}
-        {archived.length > 0 && (
-          <details open>
-            <summary>Reviewed and snoozed · {archived.length}</summary>
-            {archived.map(({ r, c }) => (
-              <Candidate key={r.digest + c.id} item={c} run={r} desk={desk} />
-            ))}
-          </details>
-        )}
-        {desk.screens.map((r) => (
-          <details key={r.digest}>
-            <summary>{r.body.day} · coverage</summary>
-            <p>{r.body.basis}</p>
-            {Object.entries(r.body.counts).map(([key, n]) => (
-              <p key={key}>
-                <b>{key}</b> · {n.searched} searched · {n.eligible} eligible ·{" "}
-                {n.checked} checked · {n.missing} missing · {n.flagged} flagged
-              </p>
-            ))}
-            <button
-              onClick={() =>
-                open({
-                  title: "Screen inputs",
-                  content: <Source id={r.digest} />,
-                })
-              }
-            >
-              Inspect session
-            </button>
-          </details>
-        ))}
-      </aside>
+      {discover && (
+        <aside className="card pad">
+          <div className="label">Discovery</div>
+          <h2>Screen queue</h2>
+          <p>For monitoring only. A screen does not recommend an allocation.</p>
+          <p>
+            Absolute spread ≥ 3 pp or material filing. Ranked by number of hits,
+            then spread magnitude.
+          </p>
+          {!desk.screens.length && <p>No completed screen yet.</p>}
+          {active.map(({ r, c }) => (
+            <Candidate key={r.digest + c.id} item={c} run={r} desk={desk} />
+          ))}
+          {desk.screens.length > 0 && !active.length && (
+            <p>No open candidates.</p>
+          )}
+          {archived.length > 0 && (
+            <details open>
+              <summary>Reviewed and snoozed · {archived.length}</summary>
+              {archived.map(({ r, c }) => (
+                <Candidate key={r.digest + c.id} item={c} run={r} desk={desk} />
+              ))}
+            </details>
+          )}
+          {desk.screens.map((r) => (
+            <details key={r.digest}>
+              <summary>{r.body.day} · coverage</summary>
+              <p>{r.body.basis}</p>
+              {Object.entries(r.body.counts).map(([key, n]) => (
+                <p key={key}>
+                  <b>{key}</b> · {n.searched} searched · {n.eligible} eligible ·{" "}
+                  {n.checked} checked · {n.missing} missing · {n.flagged}{" "}
+                  flagged
+                </p>
+              ))}
+              <button
+                onClick={() =>
+                  open({
+                    title: "Screen inputs",
+                    content: <Source id={r.digest} />,
+                  })
+                }
+              >
+                Inspect session
+              </button>
+            </details>
+          ))}
+        </aside>
+      )}
     </div>
   );
 }
@@ -355,8 +367,11 @@ function Note({ record, desk }: { record: S["Record_Weekly_"]; desk: Desk }) {
 
 function Issue({ desk }: { desk: Desk }) {
   const { open } = useApp();
-  const [ref, setRef] = useState("");
-  const record = desk.issues.find((i) => i.digest === ref) ?? desk.issues[0];
+  const [ref, setRef] = useState(locator("weekly") ?? "");
+  const record = ref
+    ? desk.issues.find((i) => i.digest === ref)
+    : desk.issues[0];
+  if (ref && !record) return <p role="alert">Weekly edition unavailable</p>;
   if (!record)
     return (
       <p className="card pad">
@@ -467,7 +482,7 @@ function Issue({ desk }: { desk: Desk }) {
               {candidates.length > 0 && (
                 <p>
                   <b>Flagged</b> · {candidates.join(", ")} ·{" "}
-                  <a href="#research">Inspect queue</a>
+                  <a href="/#discover">Inspect queue</a>
                 </p>
               )}
               {w.catalysts.map((c, i) => (
@@ -611,7 +626,12 @@ export function Review({ page }: { page: string }) {
     };
   }, [data]);
   if (error) return <p role="alert">{error}</p>;
-  if (!desk || !["Today", "Research", "Portfolio", "Settings"].includes(page))
+  if (
+    !desk ||
+    !["Reports", "Discover", "Research", "Paper trading", "Settings"].includes(
+      page,
+    )
+  )
     return null;
   if (page === "Settings")
     return (
@@ -637,13 +657,16 @@ export function Review({ page }: { page: string }) {
         <p>{desk.investigations[0]?.body.gaps.join(" ")}</p>
       </div>
     );
-  if (!desk.enabled) return null;
+  if (!desk.enabled)
+    return page === "Research" && !locator("investigation") ? null : (
+      <p>Weekly research unavailable. Use the supplier workspace.</p>
+    );
   return (
     <div className="paper review">
-      {page === "Today" ? (
+      {page === "Reports" ? (
         <Issue desk={desk} />
-      ) : page === "Research" ? (
-        <Research desk={desk} />
+      ) : page === "Research" || page === "Discover" ? (
+        <Research desk={desk} discover={page === "Discover"} />
       ) : (
         <section id="activity" aria-label="Fictional activity">
           <Activity desk={desk} />

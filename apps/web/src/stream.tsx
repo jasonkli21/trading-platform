@@ -1,6 +1,15 @@
+import { href, locator } from "./routes";
 import { useEffect, useState, useRef } from "react";
 import { Radio, BellOff } from "lucide-react";
-import { type S, request, useApp, Proof, signed } from "./shared";
+import {
+  useRemote,
+  Loading,
+  type S,
+  request,
+  useApp,
+  Proof,
+  signed,
+} from "./shared";
 import "./stream.css";
 
 type Item = S["Alert"];
@@ -43,9 +52,13 @@ function Details({ initial, refresh }: { initial: Item; refresh: () => void }) {
   useEffect(() => {
     let active = true;
     const timer = window.setInterval(async () => {
+      if (document.hidden) return;
       try {
         const updated = await request<Item>("alerts/" + a.position);
-        if (active) set(updated);
+        if (active) {
+          set(updated);
+          fail("");
+        }
       } catch {
         if (active) fail("Offline · Showing the last known version.");
       }
@@ -445,6 +458,8 @@ function Health({ h }: { h: S["StreamHealth"] }) {
 
 export function Stream({ page }: { page: string }) {
   const { open } = useApp();
+  const alertId = page === "Alerts" ? locator("alert") : null;
+  const selected = useRemote<Item>(alertId ? "alerts/" + alertId : "");
   const [health, setHealth] = useState<S["StreamHealth"]>();
   const [prefs, setPrefs] = useState<Preferences>();
   const [list, setList] = useState<S["Page"]>();
@@ -470,6 +485,7 @@ export function Stream({ page }: { page: string }) {
       const started = performance.now(),
         turn = epoch;
       try {
+        if (document.hidden) return;
         const pulse = await request<S["Pulse"]>(
           "alerts/stream" +
             (prev?.run ? "?cursor=" + prev.cursor + "&run=" + prev.run : ""),
@@ -574,7 +590,22 @@ export function Stream({ page }: { page: string }) {
       content: <Details initial={a} refresh={refresh} />,
     });
   };
-  if (!health || !prefs || !list) return null;
+  if (alertId)
+    return selected.data ? (
+      <section className="card pad">
+        <Details key={alertId} initial={selected.data} refresh={refresh} />
+      </section>
+    ) : (
+      <Loading error={selected.error} />
+    );
+  if (!health || !prefs || !list)
+    return page === "Alerts" ? (
+      <p>
+        {offline
+          ? "Alert history unavailable"
+          : "No active local feed. Use the scripted stream workspace."}
+      </p>
+    ) : null;
   const items = list.items.filter(
     (a) =>
       filter === "All" ||
@@ -597,7 +628,17 @@ export function Stream({ page }: { page: string }) {
           <button onClick={() => show([])}>Hide</button>
         </div>
       )}
-      {["Today", "Research", "Settings"].includes(page) && (
+      {page === "Today" && (
+        <a className="notice" href="/#alerts">
+          {list.items[0] ? title(list.items[0]) : "Simulated feed"} ·{" "}
+          {offline
+            ? "Offline"
+            : health.connected
+              ? "View alerts"
+              : "Disconnected"}
+        </a>
+      )}
+      {["Alerts", "Settings"].includes(page) && (
         <div className="signal card pad">
           <div className="line">
             <span className="label">
@@ -624,8 +665,9 @@ export function Stream({ page }: { page: string }) {
             <Controls initial={prefs} />
           ) : (
             <>
+              <a href="/#settings">Delivery and quiet hours</a>
               <div className="row">
-                <h2>{page === "Today" ? "Alert history" : "Alert evidence"}</h2>
+                <h2>Alert history</h2>
                 <select
                   aria-label="Filter alerts"
                   value={filter}
@@ -637,7 +679,10 @@ export function Stream({ page }: { page: string }) {
                 </select>
               </div>
               {!items.length && (
-                <p>No matching alerts. Check coverage below.</p>
+                <p>
+                  No matching alerts. Check coverage below.{" "}
+                  <button onClick={() => select("All")}>Reset filter</button>
+                </p>
               )}
               {items.map((a) => (
                 <div className="signal-row" key={a.id}>
@@ -649,21 +694,33 @@ export function Stream({ page }: { page: string }) {
                       ? "Close " + stamp(a.proof.end)
                       : stamp(a.observed)}{" "}
                     · {a.status} {a.reason} {a.expired && " · Expired"}{" "}
-                    {a.later && " · Superseded"} {a.action}
+                    {a.later && " · Superseded"} {a.action} ·{" "}
+                    <a href={href("Alerts", "alert", a.position)}>Open event</a>
                   </span>
                 </div>
               ))}
               {!!list.cursor && (
                 <button
                   onClick={async () => {
-                    const older = await request<S["Page"]>(
-                      "alerts?before=" + list.cursor,
-                    );
-                    history.current = {
-                      items: [...list.items, ...older.items],
-                      cursor: older.cursor,
-                    };
-                    setList(history.current);
+                    try {
+                      const older = await request<S["Page"]>(
+                        "alerts?before=" + list.cursor,
+                      );
+                      const latest = history.current;
+                      if (!latest || latest.cursor !== list.cursor) return;
+                      history.current = {
+                        items: [
+                          ...latest.items,
+                          ...older.items.filter(
+                            (i) => !latest.items.some((a) => a.id === i.id),
+                          ),
+                        ],
+                        cursor: older.cursor,
+                      };
+                      setList(history.current);
+                    } catch {
+                      warn(true);
+                    }
                   }}
                 >
                   Older alerts
@@ -671,7 +728,7 @@ export function Stream({ page }: { page: string }) {
               )}
             </>
           )}
-          {page !== "Today" ? (
+          {page === "Settings" ? (
             <Health h={health} />
           ) : (
             <p>

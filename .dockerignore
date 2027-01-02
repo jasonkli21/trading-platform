@@ -22,3 +22,7 @@
 !services/api/app/strategies/*.py
 !services/api/app/analysts/*.py
 !services/api/app/recommendations/*.py
+!apps/web/public/manifest.webmanifest
+!apps/web/public/research-192.png
+!apps/web/public/research-512.png
+!apps/web/public/apple-touch-icon.png

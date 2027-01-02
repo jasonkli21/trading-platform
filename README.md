@@ -2,13 +2,16 @@
 
 A private research inbox and paper decision journal for one owner. Follow an amended filing, challenge it against peers and contrary accounts, then reconcile fictional activity with the paper paths.
 
-## Compare a fictional portfolio decision
+## Start the daily dashboard
+
+After setup run `make recommendation-serve` and open [Today](http://127.0.0.1:8000/). Use **Compare options** to inspect the due decision, then **Explore portfolio**. See the [daily guide](docs/dashboard.md) for the phone layout, other workspaces and recovery, and [Phase 10 status](docs/phase-10-status.md) for verification.
+
+### Compare a fictional portfolio decision
 
 Use Python 3.12 via uv, Node 24, pnpm 11.25.0, Make and native PostgreSQL 16 tools on PATH as a regular user. Each launcher creates a private loopback database. No accounts, inference or external services are needed.
 
 ```sh
 make setup
-make recommendation-local
 make recommendation-serve
 # Stop with Ctrl-C before starting the independent ending
 make recommendation-serve SCENARIO=outcomes
@@ -61,7 +64,7 @@ make setup
 make history-local
 ```
 
-For the interactive version run `make history-serve`. Open [Research](http://127.0.0.1:8000/#research) and expand **Data history**. Pin NOVA's original sales comparison, then choose **Pending**, **Amended** and **Restated**. Look for −10%, a blocked comparison, +2% and −15%. Open the dated filing to inspect its comparative. **Missing** blocks NOVA's rolling return. **Repaired** restores it. Freeze the view, select **Inspect frozen snapshot** to reopen its original cutoff and evidence, and preview the separate WORLD / CHIP / BILL paper dataset. The prepared exploratory trial appears in Experiments.
+For the interactive version run `make history-serve`. Open [Markets](http://127.0.0.1:8000/#markets) for **Data history**. Pin NOVA's original sales comparison, then choose **Pending**, **Amended** and **Restated**. Look for −10%, a blocked comparison, +2% and −15%. Open the dated filing to inspect its comparative. **Missing** blocks NOVA's rolling return. **Repaired** restores it. Freeze the view, select **Inspect frozen snapshot** to reopen its original cutoff and evidence, and preview the separate WORLD / CHIP / BILL paper dataset. The prepared exploratory trial appears in Experiments.
 
 Each command creates a separate private cluster. The noninteractive command stops it after verification. Ctrl-C ends the interactive session. Use the [operating instructions](docs/operations.md#historical-research) for persistent workspaces, [metric and reader contract](docs/history.md) for calculations and [independent Phase 6 review](docs/phase-6-review.md) for gate verdicts and limits. External access, distribution and activation remain held.
 
@@ -91,7 +94,7 @@ make provider-verify
 make build api
 ```
 
-Open [Settings](http://127.0.0.1:8000/#settings) and expand **Provider readiness**. Inspect the dated issue in Today and the dataset in Experiments. Rerun `make provider-demo` against the same completed workspace to verify it without new requests. `make provider-test` uses the separate disposable research_test database. See [operations](docs/operations.md#offline-provider-workflow) for file import, rights, failures and upgrade instructions and the [independent Phase 5 review](docs/phase-5-review.md) for fixes, verification limits and release holds.
+Open [Settings](http://127.0.0.1:8000/#settings) and expand **Provider readiness**. Inspect the dated issue in Reports and the dataset in Experiments. Rerun `make provider-demo` against the same completed workspace to verify it without new requests. `make provider-test` uses the separate disposable research_test database. See [operations](docs/operations.md#offline-provider-workflow) for file import, rights, failures and upgrade instructions and the [independent Phase 5 review](docs/phase-5-review.md) for fixes, verification limits and release holds.
 
 **Before upgrading** stop all writers and preserve a complete source, lockfile, database and private object backup. The new lockfile changes paper identity. Replay existing 007 paper and review histories with their matching build. Start new studies in separate workspaces.
 
@@ -145,9 +148,9 @@ make investigation-verify verify build
 make api
 ```
 
-Open [Today](http://127.0.0.1:8000). The August 8 issue shows why a revenue decline became growth and why the supply question remains open. In **Research**, inspect the two dated results and the separate discovery queue. In **Portfolio**, expand the $52 difference and inspect the unresolved $1 paper discrepancy. **Settings** shows the deterministic fallback.
+Open [Reports](http://127.0.0.1:8000/#reports). The August 8 issue shows why a revenue decline became growth and why the supply question remains open. In **Research**, inspect the two dated results. Open **Discover** for the separate queue. In **Paper trading**, expand the $52 difference and inspect the unresolved $1 paper discrepancy. **Settings** shows the deterministic fallback.
 
-Run `make investigation-demo STEP=correction`, then `STEP=restored` and `STEP=catchup` in a terminal with the same exports, refreshing between steps. Select earlier issues in Today. For hands-on entry, start a separate fresh demo at `make investigation-demo STEP=missing`. Follow [the activity and restore guide](docs/operations.md#isolated-weekly-review). Never import real fills.
+Run `make investigation-demo STEP=correction`, then `STEP=restored` and `STEP=catchup` in a terminal with the same exports, refreshing between steps. Select earlier issues in Reports. For hands-on entry, start a separate fresh demo at `make investigation-demo STEP=missing`. Follow [the activity and restore guide](docs/operations.md#isolated-weekly-review). Never import real fills.
 
 ## Run the synthetic demo
 
@@ -163,8 +166,8 @@ make api
 
 Open [Today](http://127.0.0.1:8000). Run `make worker` in a second terminal to process channel tests. For a single pass use `make tick`. On a machine already running the review cluster, skip Compose. The [status file](docs/phase-1-status.md) includes the native Postgres path and the Node path used on this Mac.
 
-- **Today** shows the original daily brief at the August 4 Pacific cutoff. Open the correction and compare −10% with +2%. Follow the linked dollar amounts to the two revisions.
-- **Research** shows the issuer, peers, related ETF and evidence timeline. Change the question, pause it or inspect an earlier version.
+- **Today** links to the original daily brief at the August 4 Pacific cutoff. Open the correction and compare −10% with +2%. Follow the linked dollar amounts to the two revisions.
+- **Watchlist** shows the issuer and peers. **Research** has the related ETF and evidence timeline. Change the question, pause it or inspect an earlier version.
 - **Settings** shows last checks, gaps and delivery history. Test channel queues a private local capture. No mail credentials are needed.
 
 The demo clock advances only through explicit stages. To step through from a **disposable** demo database, stop both workers and run the following commands individually. Refresh the page after each step. Reset clears every question, report, snapshot, review, activity record and paper trial in that demo database. It refuses test and connected workspaces.

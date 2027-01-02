@@ -1,3 +1,4 @@
+import { navigate } from "./nav";
 import { test, expect, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 function demo(step: string) {
@@ -39,7 +40,7 @@ test.beforeEach(async ({ page }) => {
 });
 test("weekly review and prospective discovery", async ({ page }) => {
   demo("weekly");
-  await page.goto("/");
+  await page.goto("/#reports");
   const review = page.locator(".review");
   await expect(review.getByText(/Supplier revenue revised/)).toBeVisible();
   await snap(page, "weekly");
@@ -62,32 +63,29 @@ test("weekly review and prospective discovery", async ({ page }) => {
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(inspect).toBeFocused();
+  await navigate(page, "Discover");
   await review
     .locator("summary")
     .filter({ hasText: /LAB0 ·/ })
     .click();
   await snap(page, "queue");
   await review.getByRole("button", { name: "Add to watchlist" }).click();
+  await review.getByRole("button", { name: "Cancel" }).click();
+  await review.getByRole("button", { name: "Add to watchlist" }).click();
   const add = review.getByRole("button", { name: "Confirm addition" });
   await add.focus();
   await page.keyboard.press("Enter");
   await expect(review.getByText(/Added prospectively/)).toBeVisible();
-  await page
-    .getByRole("link", { name: "Settings", exact: true })
-    .first()
-    .click();
+  await navigate(page, "Settings");
   await expect(review.getByText(/0 fixture reservations/)).toBeVisible();
-  await page
-    .getByRole("link", { name: "Portfolio", exact: true })
-    .first()
-    .click();
+  await navigate(page, "Paper trading");
   await expect(review.getByText(/Cash mismatch/)).toBeVisible();
   await expect(review.getByText(/observed vs model/)).toContainText("-$52");
   await snap(page, "bridge");
 });
 test("manual activity, stale preview and fee correction", async ({ page }) => {
   demo("missing");
-  await page.goto("/#portfolio");
+  await page.goto("/#paper");
   const review = page.locator(".review");
   const button = (name: string) =>
     review.getByRole("button", { name, exact: true });
@@ -129,7 +127,7 @@ test("manual activity, stale preview and fee correction", async ({ page }) => {
 
 test("weekly corrections point both ways", async ({ page }) => {
   demo("restored");
-  await page.goto("/");
+  await page.goto("/#reports");
   const review = page.locator(".review");
   await review.getByRole("button", { name: "Open original issue" }).click();
   await expect(

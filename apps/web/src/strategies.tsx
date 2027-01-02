@@ -1,3 +1,5 @@
+import { href, locator } from "./routes";
+import { Paths } from "./plots";
 import { CompanionLink } from "./analysts";
 import { useEffect, useState, useRef } from "react";
 import { type S, request, useRemote, Loading, money } from "./shared";
@@ -100,36 +102,6 @@ type Mark = {
 const points = (x: string | number) => Number(x).toFixed(3) + " pp";
 const short = (id: string) => id.slice(0, 10);
 
-function Series({ rows, field }: { rows: Mark[]; field: "nav" | "drawdown" }) {
-  const values = rows.map((r) => Number(r[field]));
-  const low = Math.min(...values),
-    high = Math.max(...values);
-  const fmt = (v: number) => (field === "nav" ? money(v) : Percent(String(v)));
-  return (
-    <figure>
-      <figcaption>
-        {field === "nav" ? "Closing equity" : "Loss from peak"} · {fmt(low)} to{" "}
-        {fmt(high)}
-      </figcaption>
-      <svg aria-hidden="true" viewBox="0 0 320 60">
-        <polyline
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          points={values
-            .map((v, i) =>
-              [
-                2 + (i * 316) / Math.max(values.length - 1, 1),
-                55 - (50 * (v - low)) / (high - low || 1),
-              ].join(","),
-            )
-            .join(" ")}
-        />
-      </svg>
-    </figure>
-  );
-}
-
 function Contrast({
   id,
   path,
@@ -223,10 +195,6 @@ function Ledger({ id, names }: { id: string; names: string[] }) {
           </div>
           {part === "values" && data.rows.length ? (
             <div className="scroll">
-              <div className="plots">
-                <Series field="nav" rows={data.rows} />
-                <Series field="drawdown" rows={data.rows} />
-              </div>
               <table>
                 <caption>USD at close · drawdown as positive loss</caption>
                 <thead>
@@ -448,6 +416,9 @@ function Report({ study }: { study: Study }) {
               </tbody>
             </table>
           </div>
+          {s.test !== "sealed" && (
+            <Paths id={study.id} names={data.protocol.paths} />
+          )}
           <details>
             <summary>
               Cost and delay ·{" "}
@@ -456,6 +427,17 @@ function Report({ study }: { study: Study }) {
             </summary>
             {s.cells.map((c, i) => (
               <p key={i}>
+                <meter
+                  aria-label={
+                    "Excess magnitude " + c.bp + " bp delay " + c.delay
+                  }
+                  min={0}
+                  max={Math.max(
+                    ...s.cells.map((x) => Math.abs(Number(x.excess_pp))),
+                    0.001,
+                  )}
+                  value={Math.abs(Number(c.excess_pp))}
+                />{" "}
                 {c.bp} bp · +{c.delay} session · {points(c.excess_pp)} ·{" "}
                 {s.frequencies[i]} draws
               </p>
@@ -512,9 +494,7 @@ function Desk() {
   const { data, error } = useRemote<S["Catalog"]>(
     "strategies?refresh=" + refresh,
   );
-  const [selected, setSelected] = useState(
-    () => sessionStorage.getItem("strategy-study") ?? "",
-  );
+  const [selected, setSelected] = useState(() => locator("study") ?? "");
   const [draft, setDraft] = useState<Partial<Rule>>({
     family: "rotation",
     search: true,
@@ -525,8 +505,9 @@ function Desk() {
   const [reason, setReason] = useState("");
   const [working, setWorking] = useState<Study>();
   const editor = useRef<HTMLDetailsElement>(null);
-  const study =
-    data?.studies.find((r) => r.id === selected) ?? data?.studies[0];
+  const study = selected
+    ? data?.studies.find((r) => r.id === selected)
+    : data?.studies[0];
   const workingId =
     busy === "tick" || study?.state === "running" ? study?.id : undefined;
   useEffect(() => {
@@ -546,11 +527,20 @@ function Desk() {
     };
   }, [workingId]);
   if (!data) return <Loading error={error} />;
+  if (selected && !study) return <p role="alert">Study unavailable</p>;
   const trials = (workingId === working?.id ? working : study)?.trials ?? {};
   const family = draft.family ?? "rotation";
   const rule = { snapshot: data.snapshots[0], ...draft };
   function select(id: string) {
-    sessionStorage.setItem("strategy-study", id);
+    history.replaceState(
+      history.state,
+      "",
+      href(
+        location.hash === "#strategies" ? "Strategies" : "Experiments",
+        "study",
+        id,
+      ),
+    );
     setSelected(id);
   }
   function edit(v: Partial<Rule>) {
@@ -906,14 +896,60 @@ function Desk() {
   );
 }
 export function Strategies() {
-  const [open, toggle] = useState(false);
+  const direct = location.hash === "#strategies";
+  const [open, toggle] = useState(direct || !!locator("study"));
+  if (direct) return <Catalog />;
+
   return (
     <details
+      open={open}
       className="card pad strategies"
       onToggle={(e) => toggle(e.currentTarget.open)}
     >
       <summary>Strategy research</summary>
       {open && <Desk />}
     </details>
+  );
+}
+function Catalog() {
+  const { data, error } = useRemote<S["Catalog"]>("strategies");
+  if (!data) return <Loading error={error} />;
+  return (
+    <section className="card pad strategies">
+      <h2>Versioned rules</h2>
+      <p>
+        Fictional studies cannot activate a rule. Inspect the costs, coverage
+        and rejection criteria before forking.
+      </p>
+      {data.studies.map((s) => (
+        <section key={s.id}>
+          <h3>
+            {s.rule.family} · {s.rule.mode} · {short(s.id)}
+          </h3>
+          <p>
+            {rules[s.rule.family]} {s.lifecycle} · {s.state} ·{" "}
+            {s.verdict ?? s.reason}
+          </p>
+          {s.rule.parent && (
+            <a href={href("Experiments", "study", s.rule.parent)}>
+              Parent version
+            </a>
+          )}{" "}
+          <a href={href("Experiments", "study", s.id)}>
+            Inspect study and fork version
+          </a>
+        </section>
+      ))}
+      {!data.studies.length && <p>No versions registered yet.</p>}
+      <details>
+        <summary>Supported rule families</summary>
+        {Object.entries(rules).map(([name, description]) => (
+          <p key={name}>
+            <strong>{name}</strong> · {description}
+          </p>
+        ))}
+      </details>
+      <a href="/#experiments">Register a new study</a>
+    </section>
   );
 }

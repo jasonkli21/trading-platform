@@ -86,10 +86,11 @@ test("register, replay and fork a frozen strategy", async ({ page }, info) => {
     timeout: 30000,
   });
   await page.reload();
-  await panel.locator("summary").first().click();
+  await expect(panel.locator("summary").first()).toBeVisible();
   await expect(panel.getByText(/Cost and delay/)).toBeVisible();
   await panel
-    .getByText(/2022-12-30 · filled/)
+    .locator("summary")
+    .filter({ hasText: /2022-12-30 · filled/ })
     .first()
     .click();
   await expect(panel.getByText(/Closing equity/).first()).toBeVisible();

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { Universe, MarketCharts } from "./plots";
+import { useState, useEffect } from "react";
 import { Loading, request, useRemote, type S } from "./shared";
 import "./history.css";
 
@@ -21,7 +22,7 @@ const percent = (v?: string | null) =>
       });
 
 export function DataHistory() {
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(true);
   const [choice, setChoice] = useState<Choice>({
     day: "2025-08-04",
     cutoff: stages.Original,
@@ -46,6 +47,7 @@ export function DataHistory() {
     : "history?" + params;
   return (
     <details
+      open
       className="card pad history"
       onToggle={(e) => setExpanded(e.currentTarget.open)}
     >
@@ -128,7 +130,7 @@ export function DataHistory() {
             ))}
           </div>
           <Results
-            key={path + refresh}
+            key={choice.mode + choice.cutoff + choice.day + frozen + refresh}
             path={path}
             choice={choice}
             frozen={frozen}
@@ -175,12 +177,20 @@ function Results({
   offset: number;
   page: (n: number) => void;
 }) {
-  const { data, error } = useRemote<S["HistoryView"]>(path);
+  const { data: current, error } = useRemote<S["HistoryView"]>(path);
   const [snapshot, setSnapshot] = useState("");
   const [preview, setPreview] = useState<S["PaperPreview"]>();
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  if (!data)
+  const [last, remember] = useState<S["HistoryView"]>();
+  useEffect(() => {
+    if (current || error) remember(current);
+  }, [current, error]);
+  // The parent key scopes the universe to one date, cutoff, mode and snapshot.
+  // Keep its controls mounted while switching securities, but never show the
+  // previous security's evidence or permit freezing a pending read.
+  const data = current ?? last;
+  if (!data || error)
     return (
       <>
         {frozen && (
@@ -189,7 +199,7 @@ function Results({
         <Loading error={error} />
       </>
     );
-  const selected = data.members.find((m) => m.security === asset);
+  const selected = current?.members.find((m) => m.security === asset);
   const label =
     data.request.mode +
     " · " +
@@ -262,28 +272,16 @@ function Results({
         </p>
       ) : (
         <>
-          <div className="history-grid">
-            <div>
-              <h3>Dated universe</h3>
-              {data.members.map((m) => (
-                <button
-                  key={m.security}
-                  aria-pressed={asset === m.security}
-                  onClick={() => pick(m.security)}
-                  className="history-member"
-                >
-                  <span>
-                    {m.symbol} · {m.sector}
-                  </span>
-                  <span>
-                    {m.status === "active"
-                      ? m.valid + " / " + m.expected
-                      : m.status}
-                  </span>
-                </button>
-              ))}
-            </div>
-            {selected && (
+          <Universe members={data.members} asset={asset} pick={pick} />
+          <div className="stack">
+            {!current ? (
+              <Loading />
+            ) : !selected ? (
+              <p>
+                Security unavailable for this selection. Choose a covered
+                listing.
+              </p>
+            ) : (
               <div>
                 <h3>
                   {selected.symbol} · {selected.security} / {selected.issuer}
@@ -320,6 +318,12 @@ function Results({
                   Operating margin {percent(selected.values.operating_margin)} ·
                   Yield slope {selected.values.slope_bp ?? "—"} bp
                 </p>
+                <MarketCharts
+                  key={asset + data.version}
+                  data={data}
+                  asset={asset}
+                  frozen={frozen}
+                />
                 <details>
                   <summary>All metrics · {data.formula}</summary>
                   <p>
@@ -385,7 +389,11 @@ function Results({
           </div>
           <div className="history-actions">
             {!frozen && (
-              <button className="primary" disabled={busy} onClick={() => run()}>
+              <button
+                className="primary"
+                disabled={busy || !current}
+                onClick={() => run()}
+              >
                 Freeze snapshot
               </button>
             )}
@@ -395,7 +403,10 @@ function Results({
               </button>
             )}
             {(frozen || snapshot) && (
-              <button disabled={busy} onClick={() => run(frozen || snapshot)}>
+              <button
+                disabled={busy || !current}
+                onClick={() => run(frozen || snapshot)}
+              >
                 Preview paper dataset
               </button>
             )}
